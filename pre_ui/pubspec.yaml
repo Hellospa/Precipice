@@ -37,6 +37,10 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.0.11
   flutter_svg: ^2.0.17
+  web: ^1.1.1
+  dotted_border: ^3.1.0
+  share:
+    path: ../share
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +71,8 @@ flutter:
   assets:
     - assets/langs/
     - assets/images/manager/
+    - assets/images/share/
+    - assets/images/message/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

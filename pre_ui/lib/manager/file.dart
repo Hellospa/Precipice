@@ -1,11 +1,13 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:http/http.dart' as http;
-import 'package:pre_ui/server.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pre_ui/utils/server.dart';
 import 'package:pre_ui/manager/buttons.dart';
+import 'package:pre_ui/utils/drag_service.dart';
+import 'package:pre_ui/utils/pcolor.dart';
+import 'package:share/share.dart';
 
 class UndoList<T> {
   List<T> items = [];
@@ -55,74 +57,24 @@ class UndoList<T> {
   }
 }
 
-enum FileTaskType { delete, rename, add, modify }
+enum FileTaskType {
+  delete,
+
+  /// metadata: targetName
+  rename,
+
+  /// metadata: content
+  add,
+
+  /// metadata: content
+  modify,
+}
 
 class FileTask {
-  FileTask(this.path, this.type, this.targetName, this.metadata);
+  FileTask(this.path, this.type, this.metadata);
   final String path;
   final FileTaskType type;
-  final String? targetName;
-  final Map<String, String> metadata;
-}
-
-enum SyncMode { must, optional, ignore }
-
-class Specification {
-  final String name;
-  final SyncMode syncMode;
-
-  Specification(this.name, this.syncMode);
-}
-
-class SyncModeManager {
-  SyncMode defaultMode = SyncMode.must;
-  List<Specification> specifications = [];
-
-  SyncModeManager();
-
-  void fromJson(String json) {
-    final Map<String, dynamic> jsonMap = jsonDecode(json);
-    defaultMode = SyncMode.values[jsonMap['defaultMode'] as int];
-    specifications = (jsonMap['specifications'] as List<dynamic>)
-        .cast<Map<String, dynamic>>()
-        .map(
-          (spec) => Specification(
-            spec['name'] as String,
-            SyncMode.values[spec['syncMode'] as int],
-          ),
-        )
-        .toList();
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'defaultMode': defaultMode.index,
-      'specifications': specifications.map((spec) {
-        return {'name': spec.name, 'syncMode': spec.syncMode.index};
-      }).toList(),
-    };
-  }
-
-  void addSpecification(String name, SyncMode syncMode) {
-    specifications.add(Specification(name, syncMode));
-  }
-
-  void removeSpecification(String name) {
-    specifications.removeWhere((spec) => spec.name == name);
-  }
-
-  void setDefaultMode(SyncMode mode) {
-    defaultMode = mode;
-  }
-
-  SyncMode getSyncMode(String fileName) {
-    for (final spec in specifications) {
-      if (fileName.contains(spec.name)) {
-        return spec.syncMode;
-      }
-    }
-    return defaultMode;
-  }
+  final Map<String, Uint8List> metadata;
 }
 
 class FileTile extends StatelessWidget {
@@ -138,61 +90,63 @@ class FileTile extends StatelessWidget {
   });
 
   Widget getSyncModeIcon() {
-    Color backgroundColor = const Color.fromARGB(55, 255, 52, 52);
-    Color borderColor = Colors.red;
+    Color backgroundColor = const Color.fromARGB(255, 218, 122, 115);
+    Color textColor = PColors.roseRed;
     String modString = "Must";
     switch (syncMode) {
       case SyncMode.optional:
-        backgroundColor = const Color.fromARGB(55, 255, 152, 52);
-        borderColor = Colors.amber;
+        backgroundColor = const Color.fromARGB(255, 252, 208, 158);
+        textColor = PColors.lightOrange;
         modString = "Optional";
         break;
       case SyncMode.ignore:
-        backgroundColor = const Color.fromARGB(55, 255, 52, 52);
-        borderColor = Colors.red;
+        backgroundColor = const Color.fromARGB(255, 166, 212, 214);
+        textColor = PColors.lightBlue;
         modString = "Ignore";
         break;
       default:
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderColor, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(2),
-        child: Text(
-          modString,
-          style: TextStyle(color: borderColor.withAlpha(204), fontSize: 10),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: backgroundColor,
+          ),
         ),
-      ),
+        Text(modString, style: TextStyle(fontSize: 10, color: textColor)),
+      ],
     );
   }
 
   Widget getFileTileIcon() {
     final extension = fileName.split('.').last.toLowerCase();
-    Color backgroundColor = Colors.grey;
-    String svgPicturePath = 'assets/images/manager/file.svg';
+    Color backgroundColor = PColors.brezze;
+    String imagePath = 'assets/images/manager/code-file.png';
     switch (extension) {
       case 'zip':
         if (parentDir != null) {
           backgroundColor = parentDir!.contains('shaderpacks')
-              ? Colors.brown
-              : Colors.blue;
-          svgPicturePath = parentDir!.contains('shaderpacks')
-              ? 'assets/images/manager/shader-file.svg'
-              : 'assets/images/manager/zip-file.svg';
+              ? PColors.lavender
+              : PColors.lightBlue;
+          imagePath = parentDir!.contains('shaderpacks')
+              ? 'assets/images/manager/shader-file.png'
+              : 'assets/images/manager/zip-file.png';
         }
         break;
       case 'toml':
       case 'json':
-        backgroundColor = Colors.green;
-        svgPicturePath = 'assets/images/manager/config-file.svg';
+        backgroundColor = PColors.lightGreen;
+        imagePath = 'assets/images/manager/config-file.png';
         break;
       case 'jar':
-        backgroundColor = Colors.deepOrange;
-        svgPicturePath = 'assets/images/manager/jar-file.svg';
+        backgroundColor = PColors.lightOrange;
+        imagePath = 'assets/images/manager/jar-file.png';
         break;
       default:
         break;
@@ -206,11 +160,10 @@ class FileTile extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: SvgPicture.asset(
-          svgPicturePath,
-          colorFilter: ColorFilter.mode(Colors.white70, BlendMode.srcOver),
-          // width: 30,
-          // height: 30,
+        child: Image.asset(
+          imagePath,
+          color: Colors.white70,
+          fit: BoxFit.scaleDown,
         ),
       ),
     );
@@ -288,31 +241,34 @@ class _DirectoryTileState extends State<DirectoryTile> {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: Colors.amber,
+                color: PColors.lightOrange,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.folder, color: Colors.white70),
+              child: Image.asset(
+                'assets/images/manager/folder.png',
+                color: Colors.white70,
+                width: 28,
+                height: 28,
+              ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: InkWell(
-                onTap: widget.onTap,
-                onHover: (value) {
-                  setState(() {
-                    hover = value;
-                  });
-                },
-                child: Text(
-                  widget.directoryName,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: hover ? Colors.blueAccent : Colors.black,
-                    decoration: TextDecoration.underline,
-                    // decorationColor: hover
-                    //     ? Colors.blueAccent
-                    //     : Colors.transparent,
-                  ),
+            const SizedBox(width: 10),
+            InkWell(
+              onTap: widget.onTap,
+              onHover: (value) {
+                setState(() {
+                  hover = value;
+                });
+              },
+              child: Text(
+                widget.directoryName,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: hover ? Colors.blueAccent : Colors.black,
+                  decoration: TextDecoration.underline,
+                  // decorationColor: hover
+                  //     ? Colors.blueAccent
+                  //     : Colors.transparent,
                 ),
               ),
             ),
@@ -348,46 +304,39 @@ class _FileManagerState extends State<FileManager> {
 
   TextEditingController directoryController = TextEditingController();
 
-  void loadFiles(String responseString) {
-    final listData = jsonDecode(responseString) as Map<String, dynamic>;
-    final syncModeManagerJson = listData['syncMode'] as String?;
-    if (syncModeManagerJson != null && syncModeManagerJson != 'undefined') {
-      syncModeManager.fromJson(syncModeManagerJson);
-    }
-    files = (listData['elements'] as List<dynamic>)
-        .map(
-          (file) => ElementData(
-            fileName: file['name'] as String,
-            syncMode: syncModeManager.getSyncMode(file['name'] as String),
-            isDirectory: file['isDirectory'] as bool,
-          ),
-        )
-        .toList();
-  }
-
-  void requestFiles(String directory) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? 'Unknown';
-    final response = await http.post(
-      Uri.parse('$serverUrl/api/finder'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode({'path': directory, 'command': 'list'}),
-    );
-    if (response.statusCode == 200) {
-      loadFiles(response.body);
-    } else {
-      print('Error: ${response.statusCode}');
-    }
-  }
+  ValueNotifier<DragState> dragging = DragService.instance.dragging;
 
   @override
   void initState() {
     super.initState();
+
     requestFiles(currentDirectory);
     directoryController.text = currentDirectory;
+
+    dragging.addListener(() {
+      if (dragging.value.data.isNotEmpty) {
+        for (final data in dragging.value.data) {
+          fileTasks.clearFrom(fileTasks.currentIndex);
+          fileTasks.add(
+            FileTask(data.$1, FileTaskType.add, {'content': data.$2}),
+          );
+          files.add(
+            ElementData(
+              fileName: data.$1,
+              syncMode: SyncMode.must,
+              isDirectory: false,
+            ),
+          );
+        }
+      }
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    dragging.removeListener(() {});
+    super.dispose();
   }
 
   @override
@@ -404,7 +353,7 @@ class _FileManagerState extends State<FileManager> {
           ),
         ],
         border: Border.all(color: Colors.white, width: 3),
-        color: const Color.fromARGB(255, 145, 189, 211),
+        color: const Color.fromARGB(255, 180, 205, 218),
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -428,12 +377,11 @@ class _FileManagerState extends State<FileManager> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: SvgPicture.asset(
-                      'assets/images/manager/directory.svg',
-                      colorFilter: ColorFilter.mode(
-                        Color.fromARGB(200, 96, 125, 139),
-                        BlendMode.srcIn,
-                      ),
+                    child: Image.asset(
+                      'assets/images/manager/folder.png',
+                      color: Color.fromARGB(200, 96, 125, 139),
+                      width: 28,
+                      height: 28,
                     ),
                   ),
                   Text(
@@ -451,7 +399,7 @@ class _FileManagerState extends State<FileManager> {
                     ),
                     child: SizedBox(
                       width: 500,
-                      height: 40,
+                      height: 36,
                       child: Padding(
                         padding: const EdgeInsets.all(4),
                         child: TextField(
@@ -460,6 +408,13 @@ class _FileManagerState extends State<FileManager> {
                             focusColor: Colors.blueGrey,
                             hintText: 'Enter directory path',
                           ),
+                          onSubmitted: (value) {
+                            requestFiles(value);
+                            currentDirectory = value;
+                            setState(() {
+                              directoryController.text = currentDirectory;
+                            });
+                          },
                         ),
                       ),
                     ),
@@ -482,32 +437,75 @@ class _FileManagerState extends State<FileManager> {
                       setState(() {});
                     },
                   ),
-                  ElevatedButton(
-                    child: SvgPicture.asset(
-                      'assets/images/manager/arrow-up.svg',
-                    ),
-                    onPressed: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      final token = prefs.getString('token') ?? 'Unknown';
-                      final response = await http.post(
-                        Uri.parse("$serverUrl/api/finder"),
-                        headers: {
-                          'Content-Type': 'application/json',
-                          'Authorization': 'Bearer $token',
-                        },
-                        body: jsonEncode({
+                  SizedBox(
+                    width: 50,
+                    height: 50,
+                    child: CicleLoadingButton(
+                      enableFaild: true,
+                      child: Image.asset(
+                        'assets/images/manager/upload.png',
+                        width: 30,
+                        height: 30,
+                      ),
+                      onPressed: () async {
+                        final response = await postData('api/finder', {
                           'command': "update",
                           'tasks': fileTasks.items.map((task) {
                             return {
                               'path': task.path,
                               'type': task.type.index,
-                              'targetName': task.targetName,
                               'metadata': task.metadata,
                             };
                           }).toList(),
-                        }),
-                      );
-                      setState(() {});
+                        }, true);
+                        if (response.statusCode == 200) {
+                          fileTasks.clearFrom(0);
+                        } else {
+                          networkError(response.statusCode);
+                        }
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                  PreicpreIconButton(
+                    icon: Image.asset(
+                      'assets/images/manager/undo.png',
+                      width: 30,
+                      height: 30,
+                    ),
+                    onPressed: () {
+                      if (fileTasks.currentIndex == 0) {
+                        return;
+                      } else {
+                        fileTasks.undo();
+                        files.removeLast();
+                        setState(() {});
+                      }
+                    },
+                  ),
+                  PreicpreIconButton(
+                    icon: Image.asset(
+                      'assets/images/manager/redo.png',
+                      width: 30,
+                      height: 30,
+                    ),
+                    onPressed: () {
+                      if (fileTasks.currentIndex ==
+                          fileTasks.items.length - 1) {
+                        return;
+                      } else {
+                        fileTasks.redo();
+                        final redo = fileTasks.getNow()!;
+
+                        files.add(
+                          ElementData(
+                            fileName: redo.path,
+                            syncMode: SyncMode.must,
+                            isDirectory: false,
+                          ),
+                        );
+                        setState(() {});
+                      }
                     },
                   ),
                 ],
@@ -521,7 +519,7 @@ class _FileManagerState extends State<FileManager> {
                 }
                 currentDirectory = currentDirectory.substring(
                   0,
-                  currentDirectory.lastIndexOf('/'),
+                  currentDirectory.lastIndexOf('/') + 1,
                 );
                 requestFiles(currentDirectory);
                 setState(() {
@@ -540,8 +538,8 @@ class _FileManagerState extends State<FileManager> {
                         ? DirectoryTile(
                             directoryName: file.fileName,
                             onTap: () {
-                              currentDirectory +=
-                                  '$currentDirectory/${file.fileName}';
+                              currentDirectory =
+                                  '$currentDirectory${file.fileName}';
                               requestFiles(currentDirectory);
                               setState(() {
                                 directoryController.text = currentDirectory;
@@ -561,5 +559,35 @@ class _FileManagerState extends State<FileManager> {
         ),
       ),
     );
+  }
+
+  void loadFiles(String responseString) {
+    final listData = jsonDecode(responseString) as Map<String, dynamic>;
+    final syncModeManagerJson = listData['syncMode'] as String?;
+    if (syncModeManagerJson != null && syncModeManagerJson != 'undefined') {
+      syncModeManager.fromJson(syncModeManagerJson);
+    }
+    files = (listData['elements'] as List<dynamic>)
+        .map(
+          (file) => ElementData(
+            fileName: file['name'] as String,
+            syncMode: syncModeManager.getSyncMode(file['name'] as String),
+            isDirectory: file['isDirectory'] as bool,
+          ),
+        )
+        .toList();
+  }
+
+  void requestFiles(String directory) async {
+    final response = await postData('api/finder', {
+      'path': directory,
+      'command': 'list',
+    }, true);
+    debugPrint('statusCode: ${response.statusCode}');
+    if (response.statusCode == 200) {
+      loadFiles(response.body);
+    } else {
+      networkError(response.statusCode);
+    }
   }
 }

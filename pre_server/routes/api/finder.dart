@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,7 +22,7 @@ Future<Response> onRequest(RequestContext context) async {
     case 'list':
       return list(contextBody['path'] as String);
     case 'update':
-      return update(contextBody['tasks'] as List<Map<String, dynamic>>)
+      return update(contextBody['tasks'] as List<Map<String, dynamic>>);
     default:
       return Response(statusCode: 400, body: 'Invalid command');
   }
@@ -53,31 +52,36 @@ Response list(
   );
 }
 
-Response update(Queue<FileTask> taskQueue) {
-  for (final task in taskQueue) {
-    switch (task.type) {
+Response update(List<Map<String, dynamic>> tasks) {
+  for (final task in tasks) {
+    final path = task['path'] as String;
+    final type = task['type'] as int;
+    final metadata = task['metadata'] as Map<String, String>;
+    switch (FileTaskType.values[type]) {
       case FileTaskType.delete:
-        final file = File(task.path);
+        final file = File(path);
         if (file.existsSync()) {
           file.deleteSync();
         }
       case FileTaskType.rename:
-        final file = File(task.path);
+        final file = File(path);
         if (file.existsSync()) {
-          file.renameSync(task.targetName!);
+          file.renameSync(metadata['targetName']!);
         }
       case FileTaskType.add:
-        final file = File(task.path);
+        final file = File(path);
         if (!file.existsSync()) {
           file.createSync();
         }
-        file.writeAsStringSync(task.metadata['content']!);
+        if (metadata['content'] != null) {
+          file.writeAsStringSync(metadata['content']!);
+        }
       case FileTaskType.modify:
-        final file = File(task.path);
+        final file = File(path);
         if (file.existsSync()) {
-          file.writeAsStringSync(task.metadata['content']!);
+          file.writeAsStringSync(metadata['content']!);
         }
     }
   }
-  return Response();
+  return Response(body: 'Tasks completed');
 }

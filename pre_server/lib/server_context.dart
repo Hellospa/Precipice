@@ -2,11 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:toml/toml.dart' as toml;
 
+/// Represents the context of the server
+/// including configuration and allowed tokens.
 class ServerContext {
   ServerContext(this.config);
   Map<String, dynamic> config;
   Set<String> allowedTokens = {};
 
+  /// the data that is stored in the server context. 
+  /// They don't need to be saved to a file. They are stored in memory.
+  Map<String, dynamic> data = {};
+
+  /// Load allowed tokens from a JSON file.
   void fromContext(String contextPath) {
     final context = File(contextPath);
     if (context.existsSync()) {
@@ -18,13 +25,26 @@ class ServerContext {
     }
   }
 
+  /// Save allowed tokens to a JSON file.
   void toContext(String contextPath) {
     final context = File(contextPath);
     final content = jsonEncode({'allowedTokens': allowedTokens.toList()});
     context.writeAsStringSync(content);
   }
+
+  /// Add data to the server context. 
+  void addData(String key, dynamic value) {
+    data[key] = value;
+  }
+
+  /// Get data from the server context. 
+  /// Returns null if the key is not found. 
+  dynamic getData(String key) {
+    return data[key];
+  }
 }
 
+/// Load configuration from a TOML file.
 Map<String, dynamic> loadConfig() {
   final file = File('resources/config.toml');
   if (!file.existsSync()) {

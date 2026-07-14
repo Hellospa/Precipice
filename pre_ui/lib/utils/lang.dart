@@ -19,7 +19,7 @@ Future<void> loadLang(String langCode) async {
 
 String translated(String key) {
   if (lang.containsKey(key)) {
-    return lang[key] ?? "";
+    return lang[key] ?? key;
   } else {
     return key;
   }

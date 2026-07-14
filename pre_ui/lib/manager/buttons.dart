@@ -44,21 +44,222 @@ class _RefreshButtonState extends State<RefreshButton>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        return IconButton(
-          icon: SvgPicture.asset('assets/images/manager/refresh.svg'),
-          onPressed: () async {
-            if (isRefreshing) return;
+        return Transform.rotate(
+          angle: rotationAnimation.value,
+          child: IconButton(
+            icon: SvgPicture.asset('assets/images/manager/refresh.svg'),
+            onPressed: () async {
+              if (isRefreshing) return;
 
-            _controller.repeat();
-            try {
-              isRefreshing = true;
-              await widget.onPressed();
-            } finally {
-              _controller.stop();
-              _controller.reset();
-              isRefreshing = false;
-            }
-          },
+              _controller.repeat();
+              try {
+                isRefreshing = true;
+                await widget.onPressed();
+              } finally {
+                _controller.stop();
+                _controller.reset();
+                isRefreshing = false;
+              }
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 规范化按钮样式
+class PreicpreIconButton extends StatefulWidget {
+  final Widget icon;
+  final VoidCallback? onPressed;
+
+  PreicpreIconButton({required this.icon, this.onPressed});
+
+  @override
+  _PreicpreIconButtonState createState() => _PreicpreIconButtonState();
+}
+
+class _PreicpreIconButtonState extends State<PreicpreIconButton> {
+  bool isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: widget.onPressed,
+      onHover: (hover) {},
+      style: ButtonStyle(
+        backgroundColor: isHovered
+            ? WidgetStateProperty.all<Color>(Colors.black12)
+            : WidgetStateProperty.all<Color>(Colors.transparent),
+        shape: WidgetStateProperty.all<RoundedRectangleBorder>(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        ),
+      ),
+      child: widget.icon,
+    );
+  }
+}
+
+class CicleLoadingButton extends StatefulWidget {
+  final Future<void> Function() onPressed;
+  final Widget? child;
+  final bool enableFaild;
+
+  const CicleLoadingButton({
+    super.key,
+    required this.onPressed,
+    required this.enableFaild,
+    this.child,
+  });
+
+  @override
+  State<CicleLoadingButton> createState() => _CicleLoadingButtonState();
+}
+
+class _CicleLoadingButtonState extends State<CicleLoadingButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+
+  bool isLoading = false;
+  bool isDone = false;
+  bool isFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 180),
+      vsync: this,
+    );
+
+    _scaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.15,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.15,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 1,
+      ),
+    ]).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _child() {
+    if (isLoading) {
+      return Image.asset(
+        "assets/images/share/loading-circle.gif",
+        key: const ValueKey("loading"),
+      );
+    }
+
+    if (isDone) {
+      return Image.asset(
+        "assets/images/share/done.png",
+        key: const ValueKey("done"),
+        color: const Color.fromARGB(255, 104, 184, 107),
+      );
+    }
+
+    if (widget.enableFaild && isFailed) {
+      return Image.asset(
+        "assets/images/share/failed.png",
+        key: const ValueKey("failed"),
+        color: const Color.fromARGB(255, 255, 104, 104),
+      );
+    }
+
+    return KeyedSubtree(
+      key: const ValueKey("normal"),
+      child: widget.child ?? const SizedBox.shrink(),
+    );
+  }
+
+  Future<void> _pop() async {
+    _controller.reset();
+    await _controller.forward();
+  }
+
+  Future<void> _handlePressed() async {
+    if (isLoading || isDone) return;
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await widget.onPressed();
+    } catch (e) {
+      setState(() {
+        isLoading = false;
+        isFailed = true;
+      });
+
+      await _pop();
+
+      await Future.delayed(const Duration(seconds: 1));
+
+      if (!mounted) return;
+
+      setState(() {
+        isFailed = false;
+      });
+      isFailed = true;
+    } finally {
+      if (!mounted || isFailed) {
+        isFailed = false;
+        return;
+      }
+
+      setState(() {
+        isLoading = false;
+        isDone = true;
+      });
+
+      await _pop();
+
+      await Future.delayed(const Duration(seconds: 1));
+
+      if (!mounted) return;
+
+      setState(() {
+        isDone = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _scaleAnimation,
+      builder: (context, child) {
+        return PreicpreIconButton(
+          onPressed: _handlePressed,
+          icon: ScaleTransition(
+            scale: _scaleAnimation,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(opacity: animation, child: child);
+              },
+              child: _child(),
+            ),
+          ),
         );
       },
     );

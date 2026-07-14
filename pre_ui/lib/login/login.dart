@@ -1,10 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:pre_ui/lang.dart' as lang;
+import 'package:pre_ui/utils/lang.dart' as lang;
 import 'package:pre_ui/login/grid.dart';
-import 'package:pre_ui/server.dart';
-import 'package:http/http.dart' as http;
+import 'package:pre_ui/utils/server.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
@@ -95,15 +94,12 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       onPressed: () async {
                         final prefs = await SharedPreferences.getInstance();
-                        final token = prefs.getString('token') ?? 'null';
 
-                        final response = await http.post(
-                          Uri.parse('$serverUrl/login'),
-                          headers: {
-                            'Content-Type': 'application/json',
-                            'authorization': 'Bearer $token',
-                          },
-                          body: jsonEncode({'password': _controller.text}),
+                        final response = await postData(
+                          '/login',
+                          {'password': _controller.text},
+                          true,
+                          prefs: prefs
                         );
                         if (response.statusCode == 200 ||
                             response.statusCode == 400) {

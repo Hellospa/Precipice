@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:pre_ui/lang.dart' as lang;
-import 'package:pre_ui/login/login.dart';
+import 'package:pre_ui/manager/drop_overlay.dart';
 import 'package:pre_ui/manager/file.dart';
+import 'package:pre_ui/utils/drag_service.dart';
+import 'package:pre_ui/utils/pcolor.dart';
+import 'package:pre_ui/utils/message_service.dart';
+import 'package:pre_ui/utils/lang.dart' as lang;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await lang.loadLang("en_us");
+  DragService.instance.init();
   runApp(MyApp());
 }
 
@@ -15,9 +19,25 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       theme: ThemeData(
         fontFamily: 'HarmonyOS_Sans',
-        colorScheme: ColorScheme.light(),
+        colorScheme: ColorScheme.light(primary: PColors.primaryColor),
       ),
-      home: Scaffold(body: FileManager()),
+      home: Scaffold(
+        // body: FileManager()
+        body: Stack(
+          children: [
+            FileManager(),
+            MessageStack(),
+            ValueListenableBuilder(
+              valueListenable: DragService.instance.dragging,
+              builder: (_, dragging, _) {
+                return dragging.dragging
+                    ? DropOverlay()
+                    : const SizedBox.shrink();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
