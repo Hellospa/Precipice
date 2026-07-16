@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:pre_ui/utils/server.dart';
 import 'package:pre_ui/manager/buttons.dart';
 import 'package:pre_ui/utils/drag_service.dart';
@@ -360,157 +359,7 @@ class _FileManagerState extends State<FileManager> {
         child: Column(
           spacing: 8,
           children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: Colors.white,
-                boxShadow: [
-                  const BoxShadow(
-                    color: Colors.black38,
-                    blurRadius: 4,
-                    spreadRadius: 0,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Image.asset(
-                      'assets/images/manager/folder.png',
-                      color: Color.fromARGB(200, 96, 125, 139),
-                      width: 28,
-                      height: 28,
-                    ),
-                  ),
-                  Text(
-                    currentDirectory,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color.fromARGB(200, 96, 125, 139),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 4,
-                    ),
-                    child: SizedBox(
-                      width: 500,
-                      height: 36,
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: TextField(
-                          controller: directoryController,
-                          decoration: InputDecoration(
-                            focusColor: Colors.blueGrey,
-                            hintText: 'Enter directory path',
-                          ),
-                          onSubmitted: (value) {
-                            requestFiles(value);
-                            currentDirectory = value;
-                            setState(() {
-                              directoryController.text = currentDirectory;
-                            });
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final newDirectory = directoryController.text;
-                      if (newDirectory.isNotEmpty &&
-                          newDirectory.contains('base/')) {
-                        currentDirectory = newDirectory;
-                        requestFiles(currentDirectory);
-                        setState(() {});
-                      }
-                    },
-                    child: const Text('Go'),
-                  ),
-                  RefreshButton(
-                    onPressed: () async {
-                      requestFiles(currentDirectory);
-                      setState(() {});
-                    },
-                  ),
-                  SizedBox(
-                    width: 50,
-                    height: 50,
-                    child: CicleLoadingButton(
-                      enableFaild: true,
-                      child: Image.asset(
-                        'assets/images/manager/upload.png',
-                        width: 30,
-                        height: 30,
-                      ),
-                      onPressed: () async {
-                        final response = await postData('api/finder', {
-                          'command': "update",
-                          'tasks': fileTasks.items.map((task) {
-                            return {
-                              'path': task.path,
-                              'type': task.type.index,
-                              'metadata': task.metadata,
-                            };
-                          }).toList(),
-                        }, true);
-                        if (response.statusCode == 200) {
-                          fileTasks.clearFrom(0);
-                        } else {
-                          networkError(response.statusCode);
-                        }
-                        setState(() {});
-                      },
-                    ),
-                  ),
-                  PreicpreIconButton(
-                    icon: Image.asset(
-                      'assets/images/manager/undo.png',
-                      width: 30,
-                      height: 30,
-                    ),
-                    onPressed: () {
-                      if (fileTasks.currentIndex == 0) {
-                        return;
-                      } else {
-                        fileTasks.undo();
-                        files.removeLast();
-                        setState(() {});
-                      }
-                    },
-                  ),
-                  PreicpreIconButton(
-                    icon: Image.asset(
-                      'assets/images/manager/redo.png',
-                      width: 30,
-                      height: 30,
-                    ),
-                    onPressed: () {
-                      if (fileTasks.currentIndex ==
-                          fileTasks.items.length - 1) {
-                        return;
-                      } else {
-                        fileTasks.redo();
-                        final redo = fileTasks.getNow()!;
-
-                        files.add(
-                          ElementData(
-                            fileName: redo.path,
-                            syncMode: SyncMode.must,
-                            isDirectory: false,
-                          ),
-                        );
-                        setState(() {});
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
+            _showTopToolbar(),
             DirectoryTile(
               directoryName: '..',
               onTap: () {
@@ -557,6 +406,154 @@ class _FileManagerState extends State<FileManager> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _showTopToolbar() {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.white,
+        boxShadow: [
+          const BoxShadow(
+            color: Colors.black38,
+            blurRadius: 4,
+            spreadRadius: 0,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Image.asset(
+              'assets/images/manager/folder.png',
+              color: Color.fromARGB(200, 96, 125, 139),
+              width: 28,
+              height: 28,
+            ),
+          ),
+          Text(
+            currentDirectory,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Color.fromARGB(200, 96, 125, 139),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            child: SizedBox(
+              width: 500,
+              height: 36,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: TextField(
+                  controller: directoryController,
+                  decoration: InputDecoration(
+                    focusColor: Colors.blueGrey,
+                    hintText: 'Enter directory path',
+                  ),
+                  onSubmitted: (value) {
+                    requestFiles(value);
+                    currentDirectory = value;
+                    setState(() {
+                      directoryController.text = currentDirectory;
+                    });
+                  },
+                ),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newDirectory = directoryController.text;
+              if (newDirectory.isNotEmpty && newDirectory.contains('base/')) {
+                currentDirectory = newDirectory;
+                requestFiles(currentDirectory);
+                setState(() {});
+              }
+            },
+            child: const Text('Go'),
+          ),
+          RefreshButton(
+            onPressed: () async {
+              requestFiles(currentDirectory);
+              setState(() {});
+            },
+          ),
+          SizedBox(
+            width: 50,
+            height: 50,
+            child: CicleLoadingButton(
+              enableFaild: true,
+              child: Image.asset(
+                'assets/images/manager/upload.png',
+                width: 30,
+                height: 30,
+              ),
+              onPressed: () async {
+                final response = await postData('api/finder', {
+                  'command': "update",
+                  'tasks': fileTasks.items.map((task) {
+                    return {
+                      'path': task.path,
+                      'type': task.type.index,
+                      'metadata': task.metadata,
+                    };
+                  }).toList(),
+                }, true);
+                if (response.statusCode == 200) {
+                  fileTasks.clearFrom(0);
+                } else {
+                  networkError(response.statusCode);
+                }
+                setState(() {});
+              },
+            ),
+          ),
+          PreicpreIconButton(
+            icon: Image.asset(
+              'assets/images/manager/undo.png',
+              width: 30,
+              height: 30,
+            ),
+            onPressed: () {
+              if (fileTasks.currentIndex == 0) {
+                return;
+              } else {
+                fileTasks.undo();
+                files.removeLast();
+                setState(() {});
+              }
+            },
+          ),
+          PreicpreIconButton(
+            icon: Image.asset(
+              'assets/images/manager/redo.png',
+              width: 30,
+              height: 30,
+            ),
+            onPressed: () {
+              if (fileTasks.currentIndex == fileTasks.items.length - 1) {
+                return;
+              } else {
+                fileTasks.redo();
+                final redo = fileTasks.getNow()!;
+                files.add(
+                  ElementData(
+                    fileName: redo.path,
+                    syncMode: SyncMode.must,
+                    isDirectory: false,
+                  ),
+                );
+                setState(() {});
+              }
+            },
+          ),
+        ],
       ),
     );
   }

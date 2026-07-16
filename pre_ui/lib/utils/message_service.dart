@@ -183,38 +183,40 @@ class _MessageStackState extends State<MessageStack> {
           begin: Offset(1.0, 0.0),
           end: Offset.zero,
         ).animate(animation),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8.0),
-            border: Border.all(
-              color: getPrimaryColor(message.type),
-              width: 2.0,
+        child: IntrinsicHeight(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8.0),
+              border: Border.all(
+                color: getPrimaryColor(message.type),
+                width: 2.0,
+              ),
             ),
-          ),
-          padding: const EdgeInsets.all(8.0),
-          margin: const EdgeInsets.symmetric(vertical: 4.0),
-          child: Row(
-            spacing: 4,
-            children: [
-              Image.asset(switch (message.type) {
-                MessageType.error => 'assets/images/message/cross-48.png',
-                MessageType.warn => 'assets/images/message/warn-48.png',
-                MessageType.info => 'assets/images/message/info-48.png',
-              }, color: getPrimaryColor(message.type)),
-              spiltLine(getPrimaryColor(message.type)),
-              Text(
-                message.message,
-                style: TextStyle(color: PColors.darkTextColor),
-              ),
-              Spacer(),
-              PreicpreIconButton(
-                icon: Icon(Icons.close),
-                onPressed: () {
-                  MsgStackData().remove(message.id);
-                },
-              ),
-            ],
+            padding: const EdgeInsets.all(8.0),
+            margin: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Row(
+              spacing: 4,
+              children: [
+                Image.asset(switch (message.type) {
+                  MessageType.error => 'assets/images/message/cross-48.png',
+                  MessageType.warn => 'assets/images/message/warn-48.png',
+                  MessageType.info => 'assets/images/message/info-48.png',
+                }, color: getPrimaryColor(message.type)),
+                spiltLine(getPrimaryColor(message.type)),
+                Text(
+                  message.message,
+                  style: TextStyle(color: PColors.darkTextColor),
+                ),
+                Spacer(),
+                PreicpreIconButton(
+                  icon: Icon(Icons.close),
+                  onPressed: () {
+                    MsgStackData().remove(message.id);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
