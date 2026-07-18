@@ -99,8 +99,11 @@ class _LoginPageState extends State<LoginPage> {
                           '/login',
                           {'password': _controller.text},
                           true,
-                          prefs: prefs
+                          prefs: prefs,
                         );
+                        if (response == null) {
+                          return;
+                        }
                         if (response.statusCode == 200 ||
                             response.statusCode == 400) {
                           if (response.statusCode == 200) {

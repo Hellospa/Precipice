@@ -5,7 +5,7 @@ import 'package:pre_ui/utils/message_service.dart';
 
 const String serverUrl = 'http://localhost:9090';
 
-Future<http.Response> postData(
+Future<http.Response?> postData(
   String url,
   Map<String, dynamic> body,
   bool isSecure, {
@@ -18,14 +18,27 @@ Future<http.Response> postData(
         prefs ?? await SharedPreferences.getInstance();
     token = prefs1.getString('token') ?? 'unknown';
   }
-  return http.post(
-    Uri.parse(fullUrl),
-    headers: {
-      'Content-Type': "application/json",
-      "Authorization": "Bearer $token",
-    },
-    body: jsonEncode(body),
-  );
+  try {
+    final response = await http.post(
+      Uri.parse(fullUrl),
+      headers: {
+        'Content-Type': "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode(body),
+    );
+    if (response.statusCode != 200) {
+      networkError(response.statusCode);
+    }
+
+    return response;
+  } catch (e) {
+    MsgStackData().push(
+      MessageType.error,
+      "Could not connect '$serverUrl', please check your internet connection or server status.",
+      duration: null
+    );
+  }
 }
 
 void networkError(int responseCode) {

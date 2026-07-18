@@ -70,32 +70,106 @@ class _RefreshButtonState extends State<RefreshButton>
 
 /// 规范化按钮样式
 class PreicpreIconButton extends StatefulWidget {
-  final Widget icon;
+  final Widget child;
   final VoidCallback? onPressed;
+  final double width;
+  final double height;
 
-  PreicpreIconButton({required this.icon, this.onPressed});
+  PreicpreIconButton({
+    required this.child,
+    this.onPressed,
+    this.height = 40,
+    this.width = 40,
+  });
 
   @override
   _PreicpreIconButtonState createState() => _PreicpreIconButtonState();
 }
 
-class _PreicpreIconButtonState extends State<PreicpreIconButton> {
+class _PreicpreIconButtonState extends State<PreicpreIconButton>
+    with SingleTickerProviderStateMixin {
   bool isHovered = false;
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 180),
+      vsync: this,
+    );
+
+    _scaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.15,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.15,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 1,
+      ),
+    ]).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _controller.dispose();
+  }
+
+  void _onHover(bool hover) {
+    if (!mounted) return;
+    setState(() {
+      isHovered = hover;
+      if (hover) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: widget.onPressed,
-      onHover: (hover) {},
-      style: ButtonStyle(
-        backgroundColor: isHovered
-            ? WidgetStateProperty.all<Color>(Colors.black12)
-            : WidgetStateProperty.all<Color>(Colors.transparent),
-        shape: WidgetStateProperty.all<RoundedRectangleBorder>(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    final theme = Theme.of(context);
+    final backgroundColor = isHovered
+        ? theme.colorScheme.primary.withOpacity(0.12)
+        : Colors.transparent;
+
+    return MouseRegion(
+      onEnter: (_) => _onHover(true),
+      onExit: (_) => _onHover(false),
+      cursor: widget.onPressed != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: AnimatedBuilder(
+          animation: _scaleAnimation,
+          builder: (context, child) {
+            return Transform.scale(scale: _scaleAnimation.value, child: child);
+          },
+          child: AnimatedContainer(
+            width: widget.width,
+            height: widget.height,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: widget.child,
+          ),
         ),
       ),
-      child: widget.icon,
     );
   }
 }
@@ -248,7 +322,7 @@ class _CicleLoadingButtonState extends State<CicleLoadingButton>
       builder: (context, child) {
         return PreicpreIconButton(
           onPressed: _handlePressed,
-          icon: ScaleTransition(
+          child: ScaleTransition(
             scale: _scaleAnimation,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 150),

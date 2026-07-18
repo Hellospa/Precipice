@@ -100,6 +100,10 @@ flutter:
     - family: HarmonyOS_Sans
       fonts:
         - asset: assets/font/HarmonyOS_Sans_Medium.ttf
+    - family: FiraCode-Regular
+      fonts:
+        - asset: assets/font/FiraCode-Regular.ttf
+
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package

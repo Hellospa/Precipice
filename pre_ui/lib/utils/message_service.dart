@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pre_ui/utils/pcolor.dart';
-import 'package:pre_ui/manager/buttons.dart';
+import 'package:pre_ui/utils/pwidgets.dart';
 
 enum MessageType { error, warn, info }
 
-enum MessageEventType { add, remove }
+enum MessageEventType { add, remove, keepAlive }
 
 class MessageEvent {
   final MessageEventType type;
@@ -198,19 +198,26 @@ class _MessageStackState extends State<MessageStack> {
             child: Row(
               spacing: 4,
               children: [
-                Image.asset(switch (message.type) {
-                  MessageType.error => 'assets/images/message/cross-48.png',
-                  MessageType.warn => 'assets/images/message/warn-48.png',
-                  MessageType.info => 'assets/images/message/info-48.png',
-                }, color: getPrimaryColor(message.type)),
+                Image.asset(
+                  switch (message.type) {
+                    MessageType.error => 'assets/images/message/cross-48.png',
+                    MessageType.warn => 'assets/images/message/warn-48.png',
+                    MessageType.info => 'assets/images/message/info-48.png',
+                  },
+                  color: getPrimaryColor(message.type),
+                  width: 24,
+                  height: 24,
+                ),
                 spiltLine(getPrimaryColor(message.type)),
-                Text(
-                  message.message,
-                  style: TextStyle(color: PColors.darkTextColor),
+                Expanded(
+                  child: Text(
+                    message.message,
+                    style: TextStyle(color: PColors.darkTextColor),
+                  ),
                 ),
                 Spacer(),
                 PreicpreIconButton(
-                  icon: Icon(Icons.close),
+                  child: Icon(Icons.close),
                   onPressed: () {
                     MsgStackData().remove(message.id);
                   },
