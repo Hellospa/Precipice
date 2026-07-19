@@ -38,6 +38,7 @@ Future<http.Response?> postData(
       "Could not connect '$serverUrl', please check your internet connection or server status.",
       duration: null
     );
+    return null;
   }
 }
 

@@ -29,8 +29,11 @@ class UndoList<T> {
   }
 
   void clearFrom(int index) {
-    if (index < 0 || index >= items.length) {
+    if (index < 0 || index > items.length) {
       throw RangeError('Index out of range');
+    }
+    if (index == items.length) {
+      return;
     }
     items = items.sublist(0, index);
     currentIndex = index - 1;
@@ -406,7 +409,7 @@ class _FileManagerState extends State<FileManager> {
   TextEditingController directoryController = TextEditingController();
 
   ValueNotifier<DragState> dragging = DragService.instance.dragging;
-
+  late final VoidCallback _draggingListener;
   @override
   void initState() {
     super.initState();
@@ -414,10 +417,12 @@ class _FileManagerState extends State<FileManager> {
     requestFiles(currentDirectory);
     directoryController.text = currentDirectory;
 
-    dragging.addListener(() {
+    _draggingListener = () {
       if (dragging.value.data.isNotEmpty) {
+        if (fileTasks.currentIndex < fileTasks.items.length - 1) {
+          fileTasks.clearFrom(fileTasks.currentIndex + 1);
+        }
         for (final data in dragging.value.data) {
-          fileTasks.clearFrom(fileTasks.currentIndex);
           fileTasks.add(
             FileTask(data.$1, FileTaskType.add, {'content': data.$2}),
           );
@@ -433,12 +438,13 @@ class _FileManagerState extends State<FileManager> {
         }
       }
       setState(() {});
-    });
+    };
+    dragging.addListener(_draggingListener);
   }
 
   @override
   void dispose() {
-    dragging.removeListener(() {});
+    dragging.removeListener(_draggingListener);
     super.dispose();
   }
 
@@ -614,8 +620,6 @@ class _FileManagerState extends State<FileManager> {
                 }
                 if (response.statusCode == 200) {
                   fileTasks.clearFrom(0);
-                } else {
-                  networkError(response.statusCode);
                 }
                 setState(() {});
               },
@@ -693,8 +697,6 @@ class _FileManagerState extends State<FileManager> {
     debugPrint('statusCode: ${response.statusCode}');
     if (response.statusCode == 200) {
       loadFiles(response.body);
-    } else {
-      networkError(response.statusCode);
     }
   }
 }
