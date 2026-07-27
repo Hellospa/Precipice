@@ -2,17 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
-import 'package:pre_server/server_context.dart';
-
-enum FileTaskType { delete, rename, add, modify }
-
-class FileTask {
-  FileTask(this.path, this.type, this.targetName, this.metadata);
-  final String path;
-  final FileTaskType type;
-  final String? targetName;
-  final Map<String, String> metadata;
-}
+import 'package:share/share.dart';
 
 Future<Response> onRequest(RequestContext context) async {
   final contextBody =
@@ -22,7 +12,7 @@ Future<Response> onRequest(RequestContext context) async {
     case 'list':
       return list(contextBody['path'] as String);
     case 'update':
-      return update(contextBody['tasks'] as List<Map<String, dynamic>>);
+      return update(tasksFromBytes(contextBody['tasks'] as Uint8List));
     default:
       return Response(statusCode: 400, body: 'Invalid command');
   }
@@ -52,35 +42,34 @@ Response list(
   );
 }
 
-Response update(List<Map<String, dynamic>> tasks) {
+Response update(List<FileTask> tasks) {
   for (final task in tasks) {
-    final path = task['path'] as String;
-    final type = task['type'] as int;
-    final metadata = task['metadata'] as Map<String, String>;
-    switch (FileTaskType.values[type]) {
-      case FileTaskType.delete:
-        final file = File(path);
-        if (file.existsSync()) {
-          file.deleteSync();
-        }
-      case FileTaskType.rename:
-        final file = File(path);
-        if (file.existsSync()) {
-          file.renameSync(metadata['targetName']!);
-        }
-      case FileTaskType.add:
-        final file = File(path);
-        if (!file.existsSync()) {
+    final data = utf8.decode(task.appendData);
+      switch (task.type) {
+        case FileTaskType.add:
+          final file = File(task.path);
           file.createSync();
-        }
-        if (metadata['content'] != null) {
-          file.writeAsStringSync(metadata['content']!);
-        }
-      case FileTaskType.modify:
-        final file = File(path);
-        if (file.existsSync()) {
-          file.writeAsStringSync(metadata['content']!);
-        }
+          file.writeAsStringSync(data);
+          break;
+        case FileTaskType.delete:
+          final file = File(task.path);
+          if (file.existsSync()) {
+            file.deleteSync();
+          }
+          break;
+        case FileTaskType.replace:
+          final file = File(task.path);
+          if (file.existsSync()) {
+            file.writeAsStringSync(data);
+          }
+          break;
+        case FileTaskType.rename:
+          final file = File(task.path);
+          if (file.existsSync()) {
+            file.renameSync(task.path.replaceFirst(task.path, data));
+          }
+          break;
+      }
     }
   }
   return Response(body: 'Tasks completed');

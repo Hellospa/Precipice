@@ -7,77 +7,7 @@ import 'package:pre_ui/utils/pwidgets.dart';
 import 'package:pre_ui/utils/drag_service.dart';
 import 'package:pre_ui/utils/pcolor.dart';
 import 'package:share/share.dart';
-
-class UndoList<T> {
-  List<T> items = [];
-  int currentIndex = -1;
-
-  UndoList();
-
-  void add(T item) {
-    if (currentIndex < items.length - 1) {
-      items = items.sublist(0, currentIndex + 1);
-    }
-    items.add(item);
-    currentIndex++;
-  }
-
-  void removeLast() {
-    if (currentIndex > 0) {
-      currentIndex--;
-    }
-  }
-
-  void clearFrom(int index) {
-    if (index < 0 || index > items.length) {
-      throw RangeError('Index out of range');
-    }
-    if (index == items.length) {
-      return;
-    }
-    items = items.sublist(0, index);
-    currentIndex = index - 1;
-  }
-
-  void undo() {
-    if (currentIndex >= 0) {
-      currentIndex--;
-    }
-  }
-
-  void redo() {
-    if (currentIndex < items.length - 1) {
-      currentIndex++;
-    }
-  }
-
-  T? getNow() {
-    if (currentIndex >= 0 && currentIndex < items.length) {
-      return items[currentIndex];
-    }
-    return null;
-  }
-}
-
-enum FileTaskType {
-  delete,
-
-  /// metadata: targetName
-  rename,
-
-  /// metadata: content
-  add,
-
-  /// metadata: content
-  modify,
-}
-
-class FileTask {
-  FileTask(this.path, this.type, this.metadata);
-  final String path;
-  final FileTaskType type;
-  final Map<String, Uint8List> metadata;
-}
+import 'package:pre_ui/utils/undo_list.dart';
 
 class FileTile extends StatelessWidget {
   final String fileName;
@@ -85,7 +15,7 @@ class FileTile extends StatelessWidget {
   final String? parentDir;
   final Function(SyncMode)? onSyncModeChanged;
 
-  const FileTile({
+  FileTile({
     super.key,
     required this.fileName,
     required this.syncMode,
@@ -93,45 +23,97 @@ class FileTile extends StatelessWidget {
     this.onSyncModeChanged,
   });
 
-  Widget getSyncModeIcon(SyncMode syncMode) {
+  Widget _getSyncModeIcon(SyncMode syncMode, {double size = 10}) {
     Color backgroundColor = const Color.fromARGB(255, 218, 122, 115);
+    switch (syncMode) {
+      case SyncMode.optional:
+        backgroundColor = const Color.fromARGB(255, 252, 208, 158);
+        break;
+      case SyncMode.ignore:
+        backgroundColor = const Color.fromARGB(255, 166, 212, 214);
+        break;
+      default:
+        break;
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: backgroundColor),
+    );
+  }
+
+  Widget _getSyncModeText(SyncMode syncMode, {double fontSize = 10}) {
     Color textColor = PColors.roseRed;
     String modString = "Must";
     switch (syncMode) {
       case SyncMode.optional:
-        backgroundColor = const Color.fromARGB(255, 252, 208, 158);
         textColor = PColors.lightOrange;
         modString = "Optional";
         break;
       case SyncMode.ignore:
-        backgroundColor = const Color.fromARGB(255, 166, 212, 214);
         textColor = PColors.lightBlue;
         modString = "Ignore";
         break;
       default:
+        break;
     }
+    return Text(
+      modString,
+      style: TextStyle(
+        fontSize: fontSize,
+        color: textColor,
+        fontFamily: "FiraCode-Regluar",
+      ),
+    );
+  }
+
+  Widget getSyncModeIcon(SyncMode syncMode) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: backgroundColor,
-          ),
+      children: [_getSyncModeIcon(syncMode), _getSyncModeText(syncMode)],
+    );
+  }
+
+  Widget buildChangeSyncModeOption(SyncMode syncMode, BuildContext context) {
+    String tipText = "Client must sync this file";
+    switch (syncMode) {
+      case SyncMode.optional:
+        tipText = "Client won't sync this file automatically";
+        break;
+      case SyncMode.ignore:
+        tipText = "Client won't sync this file";
+        break;
+      default:
+        break;
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          onSyncModeChanged!(syncMode);
+          Navigator.of(context).pop();
+        },
+        child: Row(
+          spacing: 4,
+          children: [
+            _getSyncModeIcon(syncMode, size: 15),
+            Column(
+              spacing: 2,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _getSyncModeText(syncMode, fontSize: 12),
+                Text(
+                  tipText,
+                  style: TextStyle(fontSize: 10, color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
         ),
-        Text(
-          modString,
-          style: TextStyle(
-            fontSize: 10,
-            color: textColor,
-            fontFamily: "FiraCode-Regluar",
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -170,43 +152,56 @@ class FileTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(4),
         child: Image.asset(
           imagePath,
           color: Colors.white70,
-          fit: BoxFit.scaleDown,
+          fit: BoxFit.fitHeight,
         ),
       ),
     );
   }
 
-  // void _showSyncModeChangeDialog(BuildContext context) {
-  //   showDialog(
-  //     context: context,
-  //     builder: (context) {
-  //       return Dialog(
-  //         backgroundColor: Colors.transparent,
-  //         child: Container(
-  //           decoration: BoxDecoration(
-  //             color: Colors.white,
-  //             borderRadius: BorderRadius.circular(8),
-  //             boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 4, spreadRadius: 0, offset: Offset(0, 2))]
-  //           ),
-  //           child: Column(
-
-  //           )
-  //         )
-  //       )
-  //     }
-  //   )
-  // }
-
-  // Widget _selectSyncMode(SyncMode syncMode) {
-  //   Container(
-  //     decoration: BoxDecoration(
-
-  //   )
-  // }
+  void _showSyncModeChangeDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      builder: (context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            width: 110,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 4,
+                  spreadRadius: 0,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Column(
+                spacing: 4,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  buildChangeSyncModeOption(SyncMode.must, context),
+                  buildChangeSyncModeOption(SyncMode.optional, context),
+                  buildChangeSyncModeOption(SyncMode.ignore, context),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,15 +222,36 @@ class FileTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Row(
+          spacing: 10,
           children: [
-            getFileTileIcon(),
-            const SizedBox(width: 10),
-            Text(
-              fileName,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            Flexible(
+              flex: 3,
+              child: Row(
+                spacing: 10,
+                children: [
+                  getFileTileIcon(),
+                  Text(
+                    fileName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 10),
-            getSyncModeIcon(syncMode),
+            Flexible(
+              flex: 1,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () {
+                    _showSyncModeChangeDialog(context);
+                  },
+                  child: getSyncModeIcon(syncMode),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -331,70 +347,6 @@ class ElementData {
   });
 }
 
-// class PathExpoler extends StatefulWidget {
-//   final List<String> basePath;
-//   final void Function(String)? onPathSubmit;
-//   final int maxShownText;
-
-//   PathExpoler({
-//     super.key,
-//     required this.basePath,
-//     this.onPathSubmit,
-//     this.maxShownText = 25,
-//   });
-
-//   @override
-//   _PathExpolerState createState() => _PathExpolerState();
-// }
-
-// class _PathExpolerState extends State<PathExpoler> {
-//   TextEditingController directoryController = TextEditingController();
-//   List<String> currentPath = [];
-//   bool isFoucs = false;
-
-//   @override
-//   void initState() {
-//     super.initState();
-//     currentPath = widget.basePath;
-//     directoryController.text = currentPath.join('/');
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-
-//   }
-
-//   Widget _showNormalState() {
-//     return Container(
-//       width: widget.maxShownText * 10 + 10,
-//       height: 40,
-//       decoration: BoxDecoration(
-//         color: Colors.white,
-//         borderRadius: BorderRadius.circular(8),
-//         boxShadow: [
-//           const BoxShadow(
-//             color: Colors.black38,
-//             blurRadius: 4,
-//             spreadRadius: 0,
-//             offset: Offset(0, 2),
-//           ),
-//         ]
-//       ),
-//       child: Padding(
-//         padding: const EdgeInsets.all(4),
-//         child: Row()
-//     )
-//   }
-
-//   List<Widget> _generateDirectoryList() {
-//     List<Widget> directoryList= [];
-//     if (directoryList.length > widget.maxShownText) {
-//       directoryList.add(Text('...', style: TextStyle(color: Colors.grey, fontSize: 10)));
-//     }
-//     String
-//   }
-// }
-
 class FileManager extends StatefulWidget {
   @override
   _FileManagerState createState() => _FileManagerState();
@@ -410,6 +362,7 @@ class _FileManagerState extends State<FileManager> {
 
   ValueNotifier<DragState> dragging = DragService.instance.dragging;
   late final VoidCallback _draggingListener;
+
   @override
   void initState() {
     super.initState();
@@ -588,7 +541,8 @@ class _FileManagerState extends State<FileManager> {
             },
             child: const Text('Go'),
           ),
-          RefreshButton(
+          CircleLoadingButton(
+            enableFaild: true,
             onPressed: () async {
               requestFiles(currentDirectory);
               setState(() {});
@@ -597,7 +551,7 @@ class _FileManagerState extends State<FileManager> {
           SizedBox(
             width: 40,
             height: 40,
-            child: CicleLoadingButton(
+            child: CircleLoadingButton(
               enableFaild: true,
               child: Image.asset(
                 'assets/images/manager/upload.png',
@@ -607,13 +561,7 @@ class _FileManagerState extends State<FileManager> {
               onPressed: () async {
                 final response = await postData('api/finder', {
                   'command': "update",
-                  'tasks': fileTasks.items.map((task) {
-                    return {
-                      'path': task.path,
-                      'type': task.type.index,
-                      'metadata': task.metadata,
-                    };
-                  }).toList(),
+                  'tasks': tasksToBytes(fileTasks.getHistory())
                 }, true);
                 if (response == null) {
                   throw Exception('Network error');
@@ -694,9 +642,13 @@ class _FileManagerState extends State<FileManager> {
     if (response == null) {
       return;
     }
-    debugPrint('statusCode: ${response.statusCode}');
     if (response.statusCode == 200) {
       loadFiles(response.body);
     }
+  }
+
+  // Inner methods
+  void _syncModeChanged(SyncMode syncMode) {
+    syncModeManager.addSpecification(name, syncMode);
   }
 }

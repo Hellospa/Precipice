@@ -1,0 +1,72 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'byte_cast.dart';
+
+class FileTask {
+  FileTask(this.path, this.type, this.appendData);
+  final String path;
+  final FileTaskType type;
+  final Uint8List appendData;
+
+  Uint8List toBytes() {
+    final pathBytes = utf8.encode(path);
+    return Uint8List.fromList([
+      type.index,
+      ...encodeVarint(pathBytes.length), // 用变长整数存储长度
+      ...pathBytes,
+      ...encodeVarint(appendData.length),
+      ...appendData,
+    ]);
+  }
+
+  factory FileTask.fromBytes(Uint8List bytes) {
+    var offset = 0;
+    final type = FileTaskType.values[bytes[offset++]];
+    var resultVarint = decodeVarint(bytes, offset);
+    offset = resultVarint.second;
+    final path = utf8.decode(
+      bytes.sublist(offset, offset + resultVarint.first),
+    );
+    offset += resultVarint.first;
+    resultVarint = decodeVarint(bytes, offset);
+    offset = resultVarint.second;
+    final appendData =  bytes.sublist(offset, offset + resultVarint.first);
+    return FileTask(path, type, appendData);
+  }
+}
+
+enum FileTaskType {
+  delete,
+
+  /// append: targetName
+  rename,
+
+  /// append: content
+  add,
+
+  /// append: content
+  replace,
+}
+
+Uint8List tasksToBytes(List<FileTask> tasks) {
+  final result = <int>[];
+  for (var task in tasks) {
+    final taskBytes = task.toBytes();
+    result.addAll(encodeVarint(taskBytes.length));
+    result.addAll(taskBytes);
+  }
+  return Uint8List.fromList(result);
+}
+
+List<FileTask> tasksFromBytes(Uint8List bytes) {
+  final result = <FileTask>[];
+  var offset = 0;
+  while (offset < bytes.length) {
+    final resultVarint = decodeVarint(bytes, offset);
+    offset = resultVarint.second;
+    final taskBytes = bytes.sublist(offset, offset + resultVarint.first);
+    offset += resultVarint.first;
+    result.add(FileTask.fromBytes(taskBytes));
+  }
+  return result;
+}

@@ -10,7 +10,7 @@ Future<HttpServer> run(
   InternetAddress address,
   int port,
 ) async {
-  copyFrom();
+  await copyFrom();
   final serverContext = ServerContext(loadConfig())
     ..addData('syncManager', SyncModeManager());
   final serverHandler = handler.use(

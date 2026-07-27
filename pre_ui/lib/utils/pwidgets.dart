@@ -1,72 +1,5 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
-
-class RefreshButton extends StatefulWidget {
-  /// 一些很耗时的任务
-  final Future<void> Function() onPressed;
-
-  RefreshButton({required this.onPressed});
-
-  @override
-  _RefreshButtonState createState() => _RefreshButtonState();
-}
-
-class _RefreshButtonState extends State<RefreshButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> rotationAnimation;
-  bool isRefreshing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: Duration(seconds: 2),
-      vsync: this,
-    );
-    rotationAnimation = TweenSequence<double>([
-      TweenSequenceItem<double>(
-        tween: Tween<double>(begin: 0, end: 360),
-        weight: 1,
-      ),
-      TweenSequenceItem<double>(tween: ConstantTween(360), weight: 1),
-    ]).animate(_controller);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Transform.rotate(
-          angle: rotationAnimation.value,
-          child: IconButton(
-            icon: SvgPicture.asset('assets/images/manager/refresh.svg'),
-            onPressed: () async {
-              if (isRefreshing) return;
-
-              _controller.repeat();
-              try {
-                isRefreshing = true;
-                await widget.onPressed();
-              } finally {
-                _controller.stop();
-                _controller.reset();
-                isRefreshing = false;
-              }
-            },
-          ),
-        );
-      },
-    );
-  }
-}
+import 'package:pre_ui/utils/pcolor.dart';
 
 /// 规范化按钮样式
 class PreicpreIconButton extends StatefulWidget {
@@ -174,12 +107,12 @@ class _PreicpreIconButtonState extends State<PreicpreIconButton>
   }
 }
 
-class CicleLoadingButton extends StatefulWidget {
+class CircleLoadingButton extends StatefulWidget {
   final Future<void> Function() onPressed;
   final Widget? child;
   final bool enableFaild;
 
-  const CicleLoadingButton({
+  const CircleLoadingButton({
     super.key,
     required this.onPressed,
     required this.enableFaild,
@@ -187,10 +120,10 @@ class CicleLoadingButton extends StatefulWidget {
   });
 
   @override
-  State<CicleLoadingButton> createState() => _CicleLoadingButtonState();
+  State<CircleLoadingButton> createState() => _CicleLoadingButtonState();
 }
 
-class _CicleLoadingButtonState extends State<CicleLoadingButton>
+class _CicleLoadingButtonState extends State<CircleLoadingButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
@@ -336,6 +269,88 @@ class _CicleLoadingButtonState extends State<CicleLoadingButton>
           ),
         );
       },
+    );
+  }
+}
+
+/// `rquired`: IntrinsicHeight 或其他框定大小的父组件
+class VerticalSpiltLine extends StatelessWidget {
+  final double width;
+  final Color? color;
+  final Gradient? gradient;
+
+  const VerticalSpiltLine({
+    super.key,
+    required this.width,
+    this.color,
+    this.gradient,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      decoration: BoxDecoration(gradient: gradient, color: color),
+    );
+  }
+
+  Widget gradientVertical() {
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.transparent,
+            PColors.brezze,
+            PColors.brezze,
+            Colors.transparent,
+          ],
+          stops: [0.0, 0.25, 0.75, 1.0],
+        ),
+      ),
+    );
+  }
+}
+
+/// `rquired`: IntrinsicWidth 或其他框定大小的父组件
+class HorizontalSpiltLine extends StatelessWidget {
+  final double height;
+  final Color? color;
+  final Gradient? gradient;
+
+  const HorizontalSpiltLine({
+    super.key,
+    required this.height,
+    this.color,
+    this.gradient,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      decoration: BoxDecoration(gradient: gradient, color: color),
+    );
+  }
+
+  Widget gradientHorizontal() {
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.transparent,
+            PColors.brezze,
+            PColors.brezze,
+            Colors.transparent,
+          ],
+          stops: [0.0, 0.25, 0.75, 1.0],
+        ),
+      ),
     );
   }
 }
