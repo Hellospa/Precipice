@@ -3,6 +3,8 @@ import 'package:dotted_border/dotted_border.dart';
 import 'dart:ui' as ui;
 
 class DropOverlay extends StatefulWidget {
+  const DropOverlay({super.key});
+
   @override
   _DropOverlayState createState() => _DropOverlayState();
 }

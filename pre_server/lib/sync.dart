@@ -1,9 +1,8 @@
 import 'dart:io';
-import 'package:pre_server/server_context.dart';
-import 'package:path/path.dart' as p;
 
-/// copy files orientated from/to
-enum CopyOrientation { from, to, whatever }
+import 'package:path/path.dart' as p;
+import 'package:pre_server/server_context.dart';
+
 
 /// copy files from minecraft files to sync directory
 Future<void> copyFrom() async {
@@ -23,7 +22,6 @@ Future<void> copyFrom() async {
     await copyDirectories(
       '$syncDir/${p.relative(dir.path, from: minecraftDir)}',
       dir.path,
-      copyOrientation: CopyOrientation.from,
     );
   }
 }
@@ -46,7 +44,6 @@ Future<void> copyTo() async {
     await copyDirectories(
       minecraftDir,
       dir.path,
-      copyOrientation: CopyOrientation.to,
     );
   }
 }
@@ -55,7 +52,6 @@ Future<void> copyDirectories(
   String dest,
   String src, {
   String? rootSrc,
-  CopyOrientation copyOrientation = CopyOrientation.whatever,
   int maxCopyThreads = 4,
 }) async {
   rootSrc ??= src;
@@ -101,35 +97,17 @@ Future<void> copyDirectories(
       childDest,
       subdir.path,
       rootSrc: rootSrc,
-      copyOrientation: copyOrientation,
       maxCopyThreads: maxCopyThreads,
     );
-  }
-
-  if (copyOrientation == CopyOrientation.from ||
-      copyOrientation == CopyOrientation.whatever) {
-    final destMFFile = File(p.join(dest, 'manifest.json'));
-    if (!destMFFile.existsSync()) {
-      destMFFile
-        ..createSync(recursive: true)
-        ..writeAsStringSync('{"defalutMode": 0, "specifications": []}');
-      return;
-    }
   }
 }
 
 Future<void> _copyFile(
   String src,
-  String dest, {
-  CopyOrientation copyOrientation = CopyOrientation.whatever,
-}) async {
+  String dest
+) async {
   final file = File(src);
   if (!file.existsSync()) {
-    return;
-  }
-  if ((copyOrientation == CopyOrientation.to ||
-          copyOrientation == CopyOrientation.whatever) &&
-      src.endsWith('manifest.json')) {
     return;
   }
   final destFile = File(dest);

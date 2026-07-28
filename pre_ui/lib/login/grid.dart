@@ -46,6 +46,8 @@ class GridPainter extends CustomPainter {
 }
 
 class MoveGrid extends StatefulWidget {
+  const MoveGrid({super.key});
+
   @override
   _MoveGridState createState() => _MoveGridState();
 }

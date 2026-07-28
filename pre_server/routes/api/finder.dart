@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-
+import 'dart:typed_data';
 import 'package:dart_frog/dart_frog.dart';
-import 'package:share/share.dart';
+import 'package:share/file_task.dart';
+import 'package:share/sync_manager.dart';
 
 Future<Response> onRequest(RequestContext context) async {
   final contextBody =
@@ -43,33 +44,35 @@ Response list(
 }
 
 Response update(List<FileTask> tasks) {
+  final syncManager = SyncModeManager()
+  ..fromSMFile('$path/.sm');
   for (final task in tasks) {
-    final data = utf8.decode(task.appendData);
-      switch (task.type) {
-        case FileTaskType.add:
-          final file = File(task.path);
-          file.createSync();
-          file.writeAsStringSync(data);
-          break;
-        case FileTaskType.delete:
-          final file = File(task.path);
-          if (file.existsSync()) {
-            file.deleteSync();
-          }
-          break;
-        case FileTaskType.replace:
-          final file = File(task.path);
-          if (file.existsSync()) {
-            file.writeAsStringSync(data);
-          }
-          break;
-        case FileTaskType.rename:
-          final file = File(task.path);
-          if (file.existsSync()) {
-            file.renameSync(task.path.replaceFirst(task.path, data));
-          }
-          break;
-      }
+    switch (task.type) {
+      case FileTaskType.add:
+        final file = File(task.path);
+        file.createSync(recursive: true);
+        file.writeAsBytesSync(task.appendData);
+      case FileTaskType.delete:
+        final file = File(task.path);
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
+      case FileTaskType.replace:
+        final file = File(task.path);
+        if (file.existsSync()) {
+          file.writeAsStringSync(utf8.decode(task.appendData));
+        }
+      case FileTaskType.rename:
+        final file = File(task.path);
+        if (file.existsSync()) {
+          final newPath = task.path.replaceFirst(
+            task.path,
+            utf8.decode(task.appendData),
+          );
+          file.renameSync(newPath);
+        }
+      case FileTaskType.changeSyncMode:
+        break;
     }
   }
   return Response(body: 'Tasks completed');

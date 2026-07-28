@@ -1,5 +1,4 @@
 import 'package:dart_frog/dart_frog.dart';
-import 'package:pre_server/server_context.dart';
 
 Handler middleware(Handler handler) {
   // Just for development, allow all requests :)

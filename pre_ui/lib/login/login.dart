@@ -7,6 +7,8 @@ import 'package:pre_ui/utils/server.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
   @override
   _LoginPageState createState() => _LoginPageState();
 }
@@ -32,7 +34,7 @@ class _LoginPageState extends State<LoginPage> {
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 10,
                     spreadRadius: 5,
                     offset: Offset(2, 2),
@@ -134,7 +136,7 @@ class _LoginPageState extends State<LoginPage> {
 
 class ShakingText extends StatefulWidget {
   final String text;
-  const ShakingText(this.text, {Key? key}) : super(key: key);
+  const ShakingText(this.text, {super.key});
   @override
   _ShakingTextState createState() => _ShakingTextState();
 }

@@ -8,7 +8,7 @@ class PreicpreIconButton extends StatefulWidget {
   final double width;
   final double height;
 
-  PreicpreIconButton({
+  const PreicpreIconButton({super.key, 
     required this.child,
     this.onPressed,
     this.height = 40,
@@ -73,7 +73,7 @@ class _PreicpreIconButtonState extends State<PreicpreIconButton>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final backgroundColor = isHovered
-        ? theme.colorScheme.primary.withOpacity(0.12)
+        ? theme.colorScheme.primary.withValues(alpha: 0.12)
         : Colors.transparent;
 
     return MouseRegion(

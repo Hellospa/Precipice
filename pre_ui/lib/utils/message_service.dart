@@ -120,6 +120,8 @@ class MsgStackData with ChangeNotifier {
 }
 
 class MessageStack extends StatefulWidget {
+  const MessageStack({super.key});
+
   @override
   _MessageStackState createState() => _MessageStackState();
 }

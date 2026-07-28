@@ -41,6 +41,10 @@ class UndoList<T> {
     }
   }
 
+  void cover() {
+    clearFrom(currentIndex + 1);
+  }
+
   T? getNow() {
     if (currentIndex >= 0 && currentIndex < items.length) {
       return items[currentIndex];

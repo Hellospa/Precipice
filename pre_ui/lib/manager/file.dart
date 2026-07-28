@@ -3,9 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:pre_ui/utils/server.dart';
-import 'package:pre_ui/utils/pwidgets.dart';
 import 'package:pre_ui/utils/drag_service.dart';
-import 'package:pre_ui/utils/pcolor.dart';
+import 'package:pre_ui/utils/standrand_widgets.dart';
 import 'package:share/share.dart';
 import 'package:pre_ui/utils/undo_list.dart';
 
@@ -13,9 +12,9 @@ class FileTile extends StatelessWidget {
   final String fileName;
   final SyncMode syncMode;
   final String? parentDir;
-  final Function(SyncMode)? onSyncModeChanged;
+  final Function(String, SyncMode)? onSyncModeChanged;
 
-  FileTile({
+  const FileTile({
     super.key,
     required this.fileName,
     required this.syncMode,
@@ -93,7 +92,7 @@ class FileTile extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () {
-          onSyncModeChanged!(syncMode);
+          onSyncModeChanged!(fileName, syncMode);
           Navigator.of(context).pop();
         },
         child: Row(
@@ -263,7 +262,7 @@ class DirectoryTile extends StatefulWidget {
   final String directoryName;
   final void Function()? onTap;
 
-  DirectoryTile({super.key, required this.directoryName, this.onTap});
+  const DirectoryTile({super.key, required this.directoryName, this.onTap});
 
   @override
   _DirectoryTileState createState() => _DirectoryTileState();
@@ -336,8 +335,8 @@ class _DirectoryTileState extends State<DirectoryTile> {
 }
 
 class ElementData {
-  final String fileName;
-  final SyncMode syncMode;
+  String fileName;
+  SyncMode syncMode;
   final bool isDirectory;
 
   ElementData({
@@ -348,6 +347,8 @@ class ElementData {
 }
 
 class FileManager extends StatefulWidget {
+  const FileManager({super.key});
+
   @override
   _FileManagerState createState() => _FileManagerState();
 }
@@ -373,11 +374,11 @@ class _FileManagerState extends State<FileManager> {
     _draggingListener = () {
       if (dragging.value.data.isNotEmpty) {
         if (fileTasks.currentIndex < fileTasks.items.length - 1) {
-          fileTasks.clearFrom(fileTasks.currentIndex + 1);
+          fileTasks.cover();
         }
         for (final data in dragging.value.data) {
           fileTasks.add(
-            FileTask(data.$1, FileTaskType.add, {'content': data.$2}),
+            FileTask(data.$1, FileTaskType.add, data.$2),
           );
           debugPrint('Added task: ${data.$1}');
           files.add(
@@ -462,6 +463,7 @@ class _FileManagerState extends State<FileManager> {
                             fileName: file.fileName,
                             syncMode: file.syncMode,
                             parentDir: currentDirectory,
+                            onSyncModeChanged: _syncModeChanged,
                           ),
                   );
                 },
@@ -561,7 +563,7 @@ class _FileManagerState extends State<FileManager> {
               onPressed: () async {
                 final response = await postData('api/finder', {
                   'command': "update",
-                  'tasks': tasksToBytes(fileTasks.getHistory())
+                  'tasks': tasksToBytes(fileTasks.getHistory()),
                 }, true);
                 if (response == null) {
                   throw Exception('Network error');
@@ -648,7 +650,21 @@ class _FileManagerState extends State<FileManager> {
   }
 
   // Inner methods
-  void _syncModeChanged(SyncMode syncMode) {
-    syncModeManager.addSpecification(name, syncMode);
+  void _syncModeChanged(String fileName, SyncMode syncMode) {
+    syncModeManager.addSpecification(fileName, syncMode);
+    fileTasks.add(
+      FileTask(
+        fileName,
+        FileTaskType.changeSyncMode,
+        Uint8List.fromList([syncMode.index]),
+      ),
+    );
+    fileTasks.cover();
+    for (var file in files) {
+      if (file.fileName == fileName) {
+        file.syncMode = syncMode;
+      }
+    }
+    setState(() {});
   }
 }

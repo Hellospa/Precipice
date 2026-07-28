@@ -23,14 +23,14 @@ class FileTask {
     var offset = 0;
     final type = FileTaskType.values[bytes[offset++]];
     var resultVarint = decodeVarint(bytes, offset);
-    offset = resultVarint.second;
+    offset = resultVarint.$2;
     final path = utf8.decode(
-      bytes.sublist(offset, offset + resultVarint.first),
+      bytes.sublist(offset, offset + resultVarint.$1),
     );
-    offset += resultVarint.first;
+    offset += resultVarint.$1;
     resultVarint = decodeVarint(bytes, offset);
-    offset = resultVarint.second;
-    final appendData =  bytes.sublist(offset, offset + resultVarint.first);
+    offset = resultVarint.$2;
+    final appendData = bytes.sublist(offset, offset + resultVarint.$1);
     return FileTask(path, type, appendData);
   }
 }
@@ -46,6 +46,9 @@ enum FileTaskType {
 
   /// append: content
   replace,
+
+  /// append: changedSyncMode
+  changeSyncMode,
 }
 
 Uint8List tasksToBytes(List<FileTask> tasks) {
@@ -63,9 +66,9 @@ List<FileTask> tasksFromBytes(Uint8List bytes) {
   var offset = 0;
   while (offset < bytes.length) {
     final resultVarint = decodeVarint(bytes, offset);
-    offset = resultVarint.second;
-    final taskBytes = bytes.sublist(offset, offset + resultVarint.first);
-    offset += resultVarint.first;
+    offset = resultVarint.$2;
+    final taskBytes = bytes.sublist(offset, offset + resultVarint.$1);
+    offset += resultVarint.$1;
     result.add(FileTask.fromBytes(taskBytes));
   }
   return result;
