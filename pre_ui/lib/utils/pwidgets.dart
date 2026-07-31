@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:pre_ui/utils/pcolor.dart';
+import 'package:pre_ui/utils/pcolors.dart';
 
 /// 规范化按钮样式
 class PreicpreIconButton extends StatefulWidget {

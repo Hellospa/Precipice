@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pre_ui/manager/drop_overlay.dart';
 import 'package:pre_ui/manager/file.dart';
 import 'package:pre_ui/utils/drag_service.dart';
-import 'package:pre_ui/utils/pcolor.dart';
+import 'package:pre_ui/utils/pcolors.dart';
 import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/lang.dart' as lang;
 

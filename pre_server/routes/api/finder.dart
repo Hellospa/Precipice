@@ -44,8 +44,6 @@ Response list(
 }
 
 Response update(List<FileTask> tasks) {
-  final syncManager = SyncModeManager()
-  ..fromSMFile('$path/.sm');
   for (final task in tasks) {
     switch (task.type) {
       case FileTaskType.add:
@@ -57,7 +55,7 @@ Response update(List<FileTask> tasks) {
         if (file.existsSync()) {
           file.deleteSync();
         }
-      case FileTaskType.replace:
+      case FileTaskType.modify:
         final file = File(task.path);
         if (file.existsSync()) {
           file.writeAsStringSync(utf8.decode(task.appendData));

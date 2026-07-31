@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:pre_ui/utils/pcolor.dart';
+import 'package:pre_ui/utils/pcolors.dart';
 import 'package:pre_ui/utils/pwidgets.dart';
 
 enum MessageType { error, warn, info }

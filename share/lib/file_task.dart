@@ -24,9 +24,7 @@ class FileTask {
     final type = FileTaskType.values[bytes[offset++]];
     var resultVarint = decodeVarint(bytes, offset);
     offset = resultVarint.$2;
-    final path = utf8.decode(
-      bytes.sublist(offset, offset + resultVarint.$1),
-    );
+    final path = utf8.decode(bytes.sublist(offset, offset + resultVarint.$1));
     offset += resultVarint.$1;
     resultVarint = decodeVarint(bytes, offset);
     offset = resultVarint.$2;
@@ -45,7 +43,7 @@ enum FileTaskType {
   add,
 
   /// append: content
-  replace,
+  modify,
 
   /// append: changedSyncMode
   changeSyncMode,
@@ -72,4 +70,10 @@ List<FileTask> tasksFromBytes(Uint8List bytes) {
     result.add(FileTask.fromBytes(taskBytes));
   }
   return result;
+}
+
+List<FileTask> optimizeTaskList(List<FileTask> src) {
+  final result = src.toList();
+  void removeRepetiveTasks(List<FileTask> tasks) {
+    
 }
