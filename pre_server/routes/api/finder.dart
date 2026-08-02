@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:share/file_task.dart';
-import 'package:share/sync_manager.dart';
+import 'package:path/path.dart' as p;
 
 Future<Response> onRequest(RequestContext context) async {
   final contextBody =
@@ -29,7 +29,7 @@ Response list(
   final elements = dir.listSync();
   final elementsList = elements.map((element) {
     return {
-      'name': element.path.replaceFirst(element.parent.path, ''),
+      'name': p.relative(element.path, from: dir.path),
       'isDirectory': element is Directory,
     };
   }).toList();

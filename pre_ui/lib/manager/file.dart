@@ -377,9 +377,7 @@ class _FileManagerState extends State<FileManager> {
           fileTasks.cover();
         }
         for (final data in dragging.value.data) {
-          fileTasks.add(
-            FileTask(data.$1, FileTaskType.add, data.$2),
-          );
+          fileTasks.add(FileTask(data.$1, FileTaskType.add, data.$2));
           debugPrint('Added task: ${data.$1}');
           files.add(
             ElementData(
@@ -416,7 +414,7 @@ class _FileManagerState extends State<FileManager> {
           ),
         ],
         border: Border.all(color: Colors.white, width: 3),
-        color: const Color.fromARGB(255, 180, 205, 218),
+        color: PColors.lightBlue,
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -495,7 +493,7 @@ class _FileManagerState extends State<FileManager> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Image.asset(
               'assets/images/manager/folder.png',
-              color: Color.fromARGB(200, 96, 125, 139),
+              color: const Color.fromARGB(255, 178, 208, 228),
               width: 28,
               height: 28,
             ),
@@ -522,6 +520,7 @@ class _FileManagerState extends State<FileManager> {
                     hintText: 'Enter directory path',
                   ),
                   onSubmitted: (value) {
+                    if (!value.startsWith('base/')) return;
                     requestFiles(value);
                     currentDirectory = value;
                     setState(() {
@@ -549,6 +548,11 @@ class _FileManagerState extends State<FileManager> {
               requestFiles(currentDirectory);
               setState(() {});
             },
+            child: Image.asset(
+              'assets/images/manager/refresh.png',
+              width: 30,
+              height: 30,
+            ),
           ),
           SizedBox(
             width: 40,
@@ -561,9 +565,10 @@ class _FileManagerState extends State<FileManager> {
                 height: 30,
               ),
               onPressed: () async {
+                final tasks = optimizeTasks(fileTasks.getHistory());
                 final response = await postData('api/finder', {
                   'command': "update",
-                  'tasks': tasksToBytes(fileTasks.getHistory()),
+                  'tasks': tasksToBytes(tasks),
                 }, true);
                 if (response == null) {
                   throw Exception('Network error');

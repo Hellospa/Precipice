@@ -37,7 +37,7 @@ class VersionManager {
   List<versionData> versions = [];
   String? currentVersion;
   List<FileTask> cachedTasks = [];
-  
+
   void addVersion(versionData version) {
     versions.add(version);
   }

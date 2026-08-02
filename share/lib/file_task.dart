@@ -72,8 +72,27 @@ List<FileTask> tasksFromBytes(Uint8List bytes) {
   return result;
 }
 
-List<FileTask> optimizeTaskList(List<FileTask> src) {
-  final result = src.toList();
-  void removeRepetiveTasks(List<FileTask> tasks) {
-    
+List<FileTask> optimizeTasks(List<FileTask> tasks) {
+  final Map<String, FileTask> taskMap = {};
+
+  for (final task in tasks) {
+    final key = task.path;
+
+    if (taskMap.containsKey(key)) {
+      final existing = taskMap[key]!;
+
+      if ((existing.type == FileTaskType.add &&
+              task.type == FileTaskType.delete) ||
+          (existing.type == FileTaskType.delete &&
+              task.type == FileTaskType.add)) {
+        taskMap.remove(key);
+      } else {
+        taskMap[key] = task;
+      }
+    } else {
+      taskMap[key] = task;
+    }
+  }
+
+  return taskMap.values.toList();
 }
