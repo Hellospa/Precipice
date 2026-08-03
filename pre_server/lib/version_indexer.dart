@@ -1,103 +1,214 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-// TODO: BlobDatabase 会通过复制上一个版本的 blob 的数据库并审查来创建本版本的数据库
-// 每一个blob都储存着文件的访问时path和实际path
+/// 内容寻址的 blob 存储。
+///
+/// 每个 blob 是一个文件，文件名是内容的 SHA-256（如 blob/<hash>.blob）。
+/// blob 自身不保存 version 和 path，也不使用数据库；
+/// 哪些文件属于哪个版本由 [IndexerDatabase] 负责。
+///
+/// 相同内容的文件只会落盘一份，新建版本时无需复制任何 blob。
+class BlobStore {
+  /// 以 [folderPath] 为根创建 blob 存储。
+  BlobStore(this.folderPath);
 
-class BlobDatabase {
-  BlobDatabase(this.floderPath);
+  /// 存储根目录，blob 文件位于 `<folderPath>/blob/`。
+  final String folderPath;
 
-  final String floderPath;
+  String get _blobDir => '$folderPath/blob';
+
+  /// 存储 [source]，返回内容的 SHA-256 哈希。
+  String storeFile(Uint8List source) {
+    final hash = sha256.convert(source).toString();
+    final file = File('$_blobDir/$hash.blob');
+    if (!file.existsSync()) {
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(source, flush: true);
+    }
+    return hash;
+  }
+
+  /// 返回 [hash] 对应的 blob 文件，不存在时返回 null。
+  File? getFile(String hash) {
+    final file = File('$_blobDir/$hash.blob');
+    return file.existsSync() ? file : null;
+  }
+
+  /// [hash] 对应的 blob 是否已存在。
+  bool contains(String hash) => getFile(hash) != null;
+
+  /// 删除 [hash] 对应的 blob（仅当存在时）。
+  void delete(String hash) {
+    getFile(hash)?.deleteSync();
+  }
+}
+
+/// 版本文件索引。
+///
+/// 一张 `files` 表记录 (version, path) -> blob_hash，这就是"某个版本有哪些
+/// 内容"的答案来源。每个版本还可以创建一个 `version_<name>` 视图，
+/// 查询时就像一张独立的表。
+class IndexerDatabase {
+  /// 以 [folderPath] 为根创建版本索引。
+  IndexerDatabase(this.folderPath);
+
+  /// 存储根目录，数据库文件位于 `<folderPath>/indexer/indexer.db`。
+  final String folderPath;
   late Database _database;
-  int _currentBlobId = 0;
   bool _opened = false;
 
+  String get _databasePath => '$folderPath/indexer/indexer.db';
+
+  /// 打开数据库（必要时创建 indexer 目录）。
   void open() {
     if (!_opened) {
-      _database = sqlite3.open('$floderPath/blob/blob.db');
+      File(_databasePath).parent.createSync(recursive: true);
+      _database = sqlite3.open(_databasePath);
       _opened = true;
-      _currentBlobId =
-          _database
-                  .select(
-                    'SELECT blob_id FROM blobs ORDER BY blob_id DESC LIMIT 1',
-                  )
-                  .first['blob_id']
-              as int? ??
-          0;
     }
   }
 
+  /// 建表并创建索引。
   void init() {
     open();
-
-    _database.execute('''
-      CREATE TABLE IF NOT EXISTS blobs (
-        target TEXT KEY,
-        version TEXT KEY,
-        blob_id INTEGER PRIMARY KEY AUTOINCREMENT,
-      )
-    ''');
+    _database
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS files (
+          version   TEXT NOT NULL,
+          path      TEXT NOT NULL,
+          blob_hash TEXT NOT NULL,
+          PRIMARY KEY (version, path)
+        )
+      ''')
+      ..execute(
+        'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
+      );
   }
 
-  void storeFile(String target, String version, Uint8List source) {
+  /// 在 [version] 中记录 [path] -> [blobHash]，已存在则覆盖。
+  void addFile(String version, String path, String blobHash) {
     open();
-    _currentBlobId++;
     _database.execute(
-      'INSERT INTO blobs (target, version, blob_id) VALUES (?, ?, ?)',
-      [
-        target,
-        version,
-        _currentBlobId,
-      ],
+      'INSERT OR REPLACE INTO files (version, path, blob_hash) '
+      'VALUES (?, ?, ?)',
+      [version, path, blobHash],
     );
-    File('$floderPath/blob/$_currentBlobId.blob').writeAsBytes(source);
   }
 
-  File? getFile(String target, String version) {
+  /// 从 [version] 中移除 [path]。
+  void removeFile(String version, String path) {
     open();
-    final blobId =
-        _database.select(
-              'SELECT blob_id FROM blobs WHERE target = ? AND version = ?',
-              [target, version],
-            ).first['blob_id']
-            as int?;
-    if (blobId != null) {
-      final blob = File('$floderPath/blob/$blobId.blob');
-      return blob;
-    }
-    return null;
+    _database.execute(
+      'DELETE FROM files WHERE version = ? AND path = ?',
+      [version, path],
+    );
   }
 
+  /// 查询 [version] 中 [path] 的 blob 哈希，不存在时返回 null。
+  String? getBlobHash(String version, String path) {
+    open();
+    final result = _database.select(
+      'SELECT blob_hash FROM files WHERE version = ? AND path = ?',
+      [version, path],
+    );
+    return result.isEmpty ? null : result.first['blob_hash'] as String;
+  }
+
+  /// [version] 的全部文件：path -> blob_hash。
+  Map<String, String> listFiles(String version) {
+    open();
+    final result = _database.select(
+      'SELECT path, blob_hash FROM files WHERE version = ?',
+      [version],
+    );
+    return {
+      for (final row in result)
+        row['path'] as String: row['blob_hash'] as String,
+    };
+  }
+
+  /// 把 [fromVersion] 的快照复制为 [toVersion]。
+  /// 只复制索引行；blob 因内容寻址天然共享，无需复制文件。
+  void copyVersion(String fromVersion, String toVersion) {
+    open();
+    _database.execute(
+      'INSERT OR REPLACE INTO files (version, path, blob_hash) '
+      'SELECT ?, path, blob_hash FROM files WHERE version = ?',
+      [toVersion, fromVersion],
+    );
+  }
+
+  /// 删除 [version] 的所有索引行。
+  void removeVersion(String version) {
+    open();
+    _database.execute('DELETE FROM files WHERE version = ?', [version]);
+  }
+
+  /// 当前索引里出现过的所有版本。
+  List<String> versions() {
+    open();
+    final result = _database.select(
+      'SELECT DISTINCT version FROM files ORDER BY version',
+    );
+    return [for (final row in result) row['version'] as String];
+  }
+
+  /// 所有包含 [path] 的版本。
+  List<String> versionsContaining(String path) {
+    open();
+    final result = _database.select(
+      'SELECT DISTINCT version FROM files WHERE path = ?',
+      [path],
+    );
+    return [for (final row in result) row['version'] as String];
+  }
+
+  /// 为 [version] 创建 `version_<name>` 视图，可像表一样查询。
+  void createVersionView(String version) {
+    open();
+    final viewName = viewNameOf(version);
+    _database
+      ..execute('DROP VIEW IF EXISTS $viewName')
+      ..execute(
+        'CREATE VIEW $viewName AS '
+        'SELECT path, blob_hash FROM files WHERE version = ${_quote(version)}',
+      );
+  }
+
+  /// 删除 [version] 对应的视图。
+  void dropVersionView(String version) {
+    open();
+    _database.execute('DROP VIEW IF EXISTS ${viewNameOf(version)}');
+  }
+
+  /// 执行任意 SQL 查询（例如跨版本对比），返回行列表。
+  List<Map<String, Object?>> query(
+    String sql, [
+    List<Object?> parameters = const [],
+  ]) {
+    open();
+    return _database
+        .select(sql, parameters)
+        .map(Map<String, Object?>.from)
+        .toList();
+  }
+
+  /// 版本名对应的视图名（非法字符替换为下划线）。
+  static String viewNameOf(String version) {
+    final sanitized = version.replaceAll(RegExp('[^A-Za-z0-9_]'), '_');
+    return 'version_$sanitized';
+  }
+
+  static String _quote(String value) => "'${value.replaceAll("'", "''")}'";
+
+  /// 关闭数据库。
   void close() {
     if (_opened) {
       _database.close();
       _opened = false;
     }
-  }
-}
-
-class IndexerDatabase {
-  IndexerDatabase(this.floderPath);
-
-  final String floderPath;
-  late Database _database;
-  bool _opened = false;
-
-  void open() {
-    if (!_opened) {
-      _database = sqlite3.open('$floderPath/indexer/indexer.db');
-      _opened = true;
-    }
-  }
-
-  void init() {
-    open();
-    _database.execute('''
-     CREATE TABLE IF NOT EXISTS files (
-        path TEXT KEY,
-    ''');
-
   }
 }

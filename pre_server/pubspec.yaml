@@ -7,12 +7,13 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
+  crypto: ^3.0.7
   dart_frog: ^1.1.0
-  toml: ^0.18.0
+  path: ^1.9.1
   share:
     path: ../share
   sqlite3: ^3.5.0
-  path: ^1.9.1
+  toml: ^0.18.0
 
 dev_dependencies:
   dart_frog_lint: ^0.1.0
