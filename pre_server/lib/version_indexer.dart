@@ -60,6 +60,9 @@ class IndexerDatabase {
   late Database _database;
   bool _opened = false;
 
+  /// 当前版本数据 存储着每一个版本的信息
+  List<VersionData> versionData = [];
+
   String get _databasePath => '$folderPath/indexer/indexer.db';
 
   /// 打开数据库（必要时创建 indexer 目录）。
@@ -211,4 +214,35 @@ class IndexerDatabase {
       _opened = false;
     }
   }
+}
+
+class VersionData {
+  String version = '';
+  List<String> childVersion = [];
+  DateTime timestamp;
+
+  VersionData({
+    required this.version,
+    required this.childVersion,
+    required this.timestamp,
+  });
+
+  static List<VersionData> fromJson(List<dynamic> json) {
+    return json.map((e) {
+      return VersionData(
+        version: e['version'] as String,
+        childVersion: e['childVersion'] as List<String>,
+        timestamp: DateTime.parse(e['timestamp'] as String),
+      );
+    }).toList();
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'version': version,
+      'childVersion': childVersion,
+      'timestamp': timestamp.toIso8601String(),
+    };
+  }
+
 }

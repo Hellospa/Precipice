@@ -5,11 +5,11 @@ import 'package:toml/toml.dart' as toml;
 /// Represents the context of the server
 /// including configuration and allowed tokens.
 class ServerContext {
-  ServerContext(this.config);
-  Map<String, dynamic> config;
+  ServerContext();
+  Map<String, dynamic> config = {};
   Set<String> allowedTokens = {};
 
-  /// the data that is stored in the server context. 
+  /// the data that is stored in the server context.
   /// They don't need to be saved to a file. They are stored in memory.
   Map<String, dynamic> data = {};
 
@@ -32,13 +32,13 @@ class ServerContext {
     context.writeAsStringSync(content);
   }
 
-  /// Add data to the server context. 
+  /// Add data to the server context.
   void addData(String key, dynamic value) {
     data[key] = value;
   }
 
-  /// Get data from the server context. 
-  /// Returns null if the key is not found. 
+  /// Get data from the server context.
+  /// Returns null if the key is not found.
   dynamic getData(String key) {
     return data[key];
   }
