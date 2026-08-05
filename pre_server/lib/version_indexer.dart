@@ -59,6 +59,8 @@ class IndexerDatabase {
   final String folderPath;
   late Database _database;
   bool _opened = false;
+  /// 当前版本名，通常是最新的版本。
+  String currentVersion = '';
 
   /// 当前版本数据 存储着每一个版本的信息
   List<VersionData> versionData = [];

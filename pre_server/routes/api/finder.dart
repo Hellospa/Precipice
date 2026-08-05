@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/server_context.dart';
+import 'package:pre_server/version_indexer.dart';
+import 'package:share/byte_cast.dart';
 import 'package:share/file_task.dart';
-import 'package:path/path.dart' as p;
 
 Future<Response> onRequest(RequestContext context) async {
   final contextBody =
@@ -19,27 +22,13 @@ Future<Response> onRequest(RequestContext context) async {
   }
 }
 
-Response list(
-  String path,
-) {
-  final dir = Directory(path);
-  if (!dir.existsSync()) {
-    return Response(statusCode: 404, body: 'Directory not found');
-  }
-  final elements = dir.listSync();
-  final elementsList = elements.map((element) {
-    return {
-      'name': p.relative(element.path, from: dir.path),
-      'isDirectory': element is Directory,
-    };
-  }).toList();
-  return Response(
-    body: jsonEncode({
-      'syncMode': File('$path/.syncMode').existsSync()
-          ? File('$path/.syncMode').readAsStringSync()
-          : 'undefined',
-      'elements': elementsList,
-    }),
+Response list(String path, RequestContext context) {
+  final serverContext = context.read<ServerContext>();
+
+  final indexer = serverContext.data['indexer'] as IndexerDatabase;
+  final files = indexer.query(
+    'SELECT * FROM ${indexer.currentVersion} WHERE path LIKE ?',
+    ['%$path%'],
   );
 }
 
