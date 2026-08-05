@@ -51,9 +51,9 @@ void main() {
 
   group('IndexerDatabase', () {
     test('init 后可以增删查', () {
-      final db = IndexerDatabase(tempDir.path)..init()
-
-      ..addFile('v1', 'mods/a.jar', 'abc');
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'abc');
       expect(db.getBlobHash('v1', 'mods/a.jar'), 'abc');
       expect(db.listFiles('v1'), {'mods/a.jar': 'abc'});
 
@@ -63,10 +63,10 @@ void main() {
     });
 
     test('addFile 覆盖已存在的条目', () {
-      final db = IndexerDatabase(tempDir.path)..init()
-
-      ..addFile('v1', 'mods/a.jar', 'hash1')
-      ..addFile('v1', 'mods/a.jar', 'hash2');
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'hash1')
+        ..addFile('v1', 'mods/a.jar', 'hash2');
 
       expect(db.getBlobHash('v1', 'mods/a.jar'), 'hash2');
       db.close();
@@ -76,9 +76,9 @@ void main() {
       final store = BlobStore(tempDir.path);
       final db = IndexerDatabase(tempDir.path)..init();
       final hash = store.storeFile(Uint8List.fromList([9, 9]));
-      db..addFile('v1', 'mods/a.jar', hash)
-
-      ..copyVersion('v1', 'v2');
+      db
+        ..addFile('v1', 'mods/a.jar', hash)
+        ..copyVersion('v1', 'v2');
       expect(db.listFiles('v2'), {'mods/a.jar': hash});
 
       db.removeVersion('v1');
@@ -89,11 +89,11 @@ void main() {
     });
 
     test('versionsContaining 支持跨版本查询', () {
-      final db = IndexerDatabase(tempDir.path)..init()
-
-      ..addFile('v1', 'config/x.toml', 'h1')
-      ..addFile('v2', 'config/x.toml', 'h1')
-      ..addFile('v2', 'mods/b.jar', 'h2');
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'config/x.toml', 'h1')
+        ..addFile('v2', 'config/x.toml', 'h1')
+        ..addFile('v2', 'mods/b.jar', 'h2');
 
       expect(db.versions(), containsAll(['v1', 'v2']));
       expect(db.versionsContaining('config/x.toml'), containsAll(['v1', 'v2']));
@@ -102,10 +102,10 @@ void main() {
     });
 
     test('每个版本有对应的视图，可像表一样查询', () {
-      final db = IndexerDatabase(tempDir.path)..init()
-
-      ..addFile('v1.0', 'mods/a.jar', 'abc')
-      ..createVersionView('v1.0');
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1.0', 'mods/a.jar', 'abc')
+        ..createVersionView('v1.0');
 
       final viewName = IndexerDatabase.viewNameOf('v1.0');
       expect(viewName, 'version_v1_0');
@@ -119,6 +119,43 @@ void main() {
         () => db.query('SELECT * FROM $viewName'),
         throwsA(isA<SqliteException>()),
       );
+      db.close();
+    });
+  });
+
+  group('IndexerDatabase.listDirectory', () {
+    test('根目录只列直接子项，文件夹去重', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..addFile('v1', 'mods/a.jar', 'h1')
+        ..addFile('v1', 'mods/sub/b.jar', 'h2')
+        ..addFile('v1', 'config/c.toml', 'h3');
+
+      expect(db.listDirectory('v1', ''), [
+        ('config', true),
+        ('mods', true),
+      ]);
+      db.close();
+    });
+
+    test('子目录列出文件和文件夹', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..addFile('v1', 'mods/a.jar', 'h1')
+        ..addFile('v1', 'mods/sub/b.jar', 'h2');
+
+      expect(db.listDirectory('v1', 'mods'), [
+        ('sub', true),
+        ('a.jar', false),
+      ]);
+      db.close();
+    });
+
+    test('不存在的目录返回空列表', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db.addFile('v1', 'mods/a.jar', 'h1');
+
+      expect(db.listDirectory('v1', 'config'), isEmpty);
       db.close();
     });
   });

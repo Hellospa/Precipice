@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pre_ui/manager/drop_overlay.dart';
-import 'package:pre_ui/manager/file.dart';
+import 'package:pre_ui/manager/manager.dart';
 import 'package:pre_ui/utils/drag_service.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 import 'package:pre_ui/utils/message_service.dart';

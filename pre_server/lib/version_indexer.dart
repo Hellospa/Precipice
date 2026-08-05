@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:share/version_data.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// 内容寻址的 blob 存储。
@@ -59,6 +60,7 @@ class IndexerDatabase {
   final String folderPath;
   late Database _database;
   bool _opened = false;
+
   /// 当前版本名，通常是最新的版本。
   String currentVersion = '';
 
@@ -133,6 +135,35 @@ class IndexerDatabase {
       for (final row in result)
         row['path'] as String: row['blob_hash'] as String,
     };
+  }
+
+  /// [version] 中 [dirPath] 目录下的直接子项（文件夹与文件）。
+  /// 文件夹不单独存储，从路径前缀推导；返回 (名称, 是否文件夹)，
+  /// 文件夹在前，同类按名称排序。
+  List<(String, bool)> listDirectory(String version, String dirPath) {
+    final prefix = dirPath.isEmpty ? '' : '$dirPath/';
+    final children = <String, bool>{};
+    for (final path in listFiles(version).keys) {
+      if (!path.startsWith(prefix)) {
+        continue;
+      }
+      final rest = path.substring(prefix.length);
+      if (rest.isEmpty) {
+        continue;
+      }
+      final name = rest.split('/').first;
+      children[name] = rest.contains('/');
+    }
+    final entries = children.entries.toList()
+      ..sort((a, b) {
+        if (a.value != b.value) {
+          return a.value ? -1 : 1;
+        }
+        return a.key.compareTo(b.key);
+      });
+    return [
+      for (final entry in entries) (entry.key, entry.value),
+    ];
   }
 
   /// 把 [fromVersion] 的快照复制为 [toVersion]。
@@ -216,35 +247,4 @@ class IndexerDatabase {
       _opened = false;
     }
   }
-}
-
-class VersionData {
-  String version = '';
-  List<String> childVersion = [];
-  DateTime timestamp;
-
-  VersionData({
-    required this.version,
-    required this.childVersion,
-    required this.timestamp,
-  });
-
-  static List<VersionData> fromJson(List<dynamic> json) {
-    return json.map((e) {
-      return VersionData(
-        version: e['version'] as String,
-        childVersion: e['childVersion'] as List<String>,
-        timestamp: DateTime.parse(e['timestamp'] as String),
-      );
-    }).toList();
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'version': version,
-      'childVersion': childVersion,
-      'timestamp': timestamp.toIso8601String(),
-    };
-  }
-
 }
