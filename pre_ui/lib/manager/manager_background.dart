@@ -53,10 +53,7 @@ class ManagerBackground extends StatelessWidget {
     // 起始点之后必须还能放下整个取景区(即剩余不小于显示大小)。
     final maxX = max(0.0, imageSize.width - viewSize.width);
     final maxY = max(0.0, imageSize.height - viewSize.height);
-    return Offset(
-      _random.nextDouble() * maxX,
-      _random.nextDouble() * maxY,
-    );
+    return Offset(_random.nextDouble() * maxX, _random.nextDouble() * maxY);
   }
 
   static Size _coverViewSize(Size size, Size imageSize) {

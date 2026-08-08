@@ -240,7 +240,7 @@ class _VersionViewState extends State<VersionView> {
       color: Colors.white,
       child: SingleChildScrollView(
         child: SizedBox(
-          width: double.infinity,
+          width: _layout.width,
           height: _layout.height,
           child: Stack(
             clipBehavior: Clip.none,

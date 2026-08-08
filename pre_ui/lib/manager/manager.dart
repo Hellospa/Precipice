@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:pre_ui/manager/file_manager.dart';
 import 'package:pre_ui/manager/version_view.dart';
+import 'package:pre_ui/manager/manager_background.dart';
 import 'package:pre_ui/utils/server.dart';
+import 'package:share/version_data.dart';
 
 class Manager extends StatefulWidget {
   const Manager({super.key});
@@ -10,48 +14,52 @@ class Manager extends StatefulWidget {
 }
 
 class _ManagerState extends State<Manager> {
+  List<VersionData> fetchedVersions = [];
+  void fetchVersions() async {
+    final response = await postData('api/version', {'command': 'list'}, false);
+
+    if (response != null && response.statusCode == 200) {
+      final List<dynamic> jsonData = jsonDecode(response.body);
+      setState(() {
+        fetchedVersions = VersionData.fromJson(jsonData);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Stack(
       children: [
-        FileManager(),
-        Container(
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Column(
-              children: [
-                Row(
+        ManagerBackground(),
+        Row(
+          children: [
+            FileManager(),
+            Container(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Column(
                   children: [
-                    Text('Version View'),
-                    IconButton(
-                      icon: Icon(Icons.refresh_rounded),
-                      onPressed: () {},
+                    Row(
+                      children: [
+                        Text('Version View'),
+                        IconButton(
+                          icon: Icon(Icons.refresh_rounded),
+                          onPressed: () {
+                            fetchVersions();
+                          },
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: VersionView(versions: fetchedVersions),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ],
     );
   }
-}
-
-Widget _getVersionViewWindow() {
-  return Container(
-    child: Padding(
-      padding: const EdgeInsets.all(4),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Text('Version View'),
-              IconButton(icon: Icon(Icons.refresh_rounded), onPressed: () {}),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
 }
