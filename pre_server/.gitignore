@@ -17,3 +17,6 @@ base/
 
 # Test related files
 coverage/
+
+# Test files
+resources/config.toml

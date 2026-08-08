@@ -37,6 +37,8 @@ Future<HttpServer> run(
 }
 
 bool checkBaseInitialized() {
-  return File('base/indexer/indexer.db').existsSync() &&
+  final result =
+      File('base/indexer/indexer.db').existsSync() &&
       Directory('base/blob').existsSync();
+  return result;
 }

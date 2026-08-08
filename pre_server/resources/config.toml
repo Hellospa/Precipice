@@ -1,5 +1,5 @@
 password = "MarxBlender2026" # The password for the admin user. [Don't share this password with anyone.]
-minecraftDir = "D:/Pcl/.minecraft/versions/cf6.0" # The path to the server's minecraft directory.
+minecraftDir = "G:/.minecraft/versions/Alaskan Wilderness" # The path to the server's minecraft directory.
 coveredDirs = [
     "mods",
 ] # These directories will be synced to Preicpre.

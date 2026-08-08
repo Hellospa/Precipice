@@ -1,5 +1,5 @@
 name: pre_server
-description: A new Dart Frog application
+description: A lightweight server for Precipice sync System.
 version: 1.0.0+1
 publish_to: none
 
@@ -12,7 +12,7 @@ dependencies:
   path: ^1.9.1
   share:
     path: ../share
-  sqlite3: ^3.5.0
+  sqlite3: ^3.5.1
   toml: ^0.18.0
 
 dev_dependencies:

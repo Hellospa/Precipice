@@ -178,13 +178,18 @@ class _MessageStackState extends State<MessageStack> {
   }
 
   Widget _buildMessageWidget(MessageData message, Animation<double> animation) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutBack,
+      reverseCurve: Curves.easeInBack,
+    );
     return FadeTransition(
-      opacity: animation,
+      opacity: curved,
       child: SlideTransition(
         position: Tween<Offset>(
           begin: Offset(1.0, 0.0),
           end: Offset.zero,
-        ).animate(animation),
+        ).animate(curved),
         child: IntrinsicHeight(
           child: Container(
             decoration: BoxDecoration(
