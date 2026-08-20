@@ -20,12 +20,19 @@ class _FileManagerState extends State<FileManager> {
   /// 当前浏览的虚拟路径，'' 为版本根目录（对应服务器 finder 的 list）。
   String currentDirectory = '';
   List<ElementData> files = [];
+  List<ElementData> uiFiles = [];
   UndoList<FileTask> fileTasks = UndoList<FileTask>();
+
+  bool _isSearchMode = false;
+  String _searchQuery = '';
 
   TextEditingController directoryController = TextEditingController();
 
   ValueNotifier<DragState> dragging = DragService.instance.dragging;
   late final VoidCallback _draggingListener;
+
+  String textfieldText = 'Enter directory path';
+  String buttonText = "Go";
 
   @override
   void initState() {
@@ -52,6 +59,7 @@ class _FileManagerState extends State<FileManager> {
           );
           debugPrint('Added ElementData: ${files.last.fileName}');
         }
+        _refreshUiFiles();
       }
       setState(() {});
     };
@@ -67,18 +75,11 @@ class _FileManagerState extends State<FileManager> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          const BoxShadow(
-            color: Colors.black38,
-            blurRadius: 4,
-            spreadRadius: 0,
-            offset: Offset(0, 2),
-          ),
-        ],
-        border: Border.all(color: Colors.white, width: 3),
-        color: PColors.lightBlue,
+        border: Border.all(color: Colors.white.withAlpha(200), width: 3),
+        color: PColors.lightBlue.withAlpha(45),
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -100,34 +101,37 @@ class _FileManagerState extends State<FileManager> {
               },
             ),
             Expanded(
-              child: ListView.builder(
-                itemCount: files.length,
-                itemBuilder: (context, index) {
-                  final file = files[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: file.isDirectory
-                        ? DirectoryTile(
-                            directoryName: file.fileName,
-                            onTap: () {
-                              currentDirectory = joinPath(
-                                currentDirectory,
-                                file.fileName,
-                              );
-                              requestFiles(currentDirectory);
-                              setState(() {
-                                directoryController.text = currentDirectory;
-                              });
-                            },
-                          )
-                        : FileTile(
-                            fileName: file.fileName,
-                            syncMode: file.syncMode,
-                            parentDir: currentDirectory,
-                            onSyncModeChanged: _syncModeChanged,
-                          ),
-                  );
-                },
+              child: RepaintBoundary(
+                child: ListView.builder(
+                  itemExtent: 48,
+                  itemCount: uiFiles.length,
+                  itemBuilder: (context, index) {
+                    final file = uiFiles[index];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: file.isDirectory
+                          ? DirectoryTile(
+                              directoryName: file.fileName,
+                              onTap: () {
+                                currentDirectory = joinPath(
+                                  currentDirectory,
+                                  file.fileName,
+                                );
+                                requestFiles(currentDirectory);
+                                setState(() {
+                                  directoryController.text = currentDirectory;
+                                });
+                              },
+                            )
+                          : FileTile(
+                              fileName: file.fileName,
+                              syncMode: file.syncMode,
+                              parentDir: currentDirectory,
+                              onSyncModeChanged: _syncModeChanged,
+                            ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -154,51 +158,94 @@ class _FileManagerState extends State<FileManager> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Image.asset(
-              'assets/images/manager/folder.png',
-              color: const Color.fromARGB(255, 178, 208, 228),
+            child: SizedBox(
               width: 28,
               height: 28,
-            ),
-          ),
-          Text(
-            currentDirectory.isEmpty ? '/' : currentDirectory,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Color.fromARGB(200, 96, 125, 139),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            child: SizedBox(
-              width: 500,
-              height: 36,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: TextField(
-                  controller: directoryController,
-                  decoration: InputDecoration(
-                    focusColor: Colors.blueGrey,
-                    hintText: 'Enter directory path',
+              child: PageView(
+                scrollDirection: Axis.vertical,
+                onPageChanged: changeManagerMode,
+                children: [
+                  Image.asset(
+                    'assets/images/manager/folder.png',
+                    color: const Color.fromARGB(255, 178, 208, 228),
+                    width: 28,
+                    height: 28,
                   ),
-                  onSubmitted: (value) {
-                    currentDirectory = normalizePath(value);
-                    requestFiles(currentDirectory);
-                    directoryController.text = currentDirectory;
-                    setState(() {});
-                  },
+                  Image.asset(
+                    'assets/images/manager/search.png',
+                    color: const Color.fromARGB(255, 178, 208, 228),
+                    width: 28,
+                    height: 28,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Flexible(
+            flex: 1,
+            child: Text(
+              currentDirectory.isEmpty ? '/' : currentDirectory,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color.fromARGB(200, 96, 125, 139),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 100),
+                child: SizedBox(
+                  height: 36,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: TextField(
+                      controller: directoryController,
+                      decoration: InputDecoration(
+                        focusColor: Colors.blueGrey,
+                        hintText: textfieldText,
+                      ),
+                      onSubmitted: (value) {
+                        if (_isSearchMode) {
+                          _searchQuery = value;
+                          _refreshUiFiles();
+                          setState(() {});
+                          return;
+                        }
+                        currentDirectory = normalizePath(value);
+                        requestFiles(currentDirectory);
+                        directoryController.text = currentDirectory;
+                        setState(() {});
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
           ElevatedButton(
             onPressed: () async {
+              if (_isSearchMode) {
+                _searchQuery = directoryController.text;
+                _refreshUiFiles();
+                setState(() {});
+                return;
+              }
               currentDirectory = normalizePath(directoryController.text);
               requestFiles(currentDirectory);
               setState(() {});
             },
-            child: const Text('Go'),
+            child: AnimatedSwitcher(
+              duration: Durations.short4,
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: Text(buttonText, key: ValueKey(buttonText)),
+            ),
           ),
           CircleLoadingButton(
             enableFaild: true,
@@ -252,6 +299,7 @@ class _FileManagerState extends State<FileManager> {
               if (files.isNotEmpty) {
                 files.removeLast();
               }
+              _refreshUiFiles();
               setState(() {});
             },
           ),
@@ -274,6 +322,7 @@ class _FileManagerState extends State<FileManager> {
                   isDirectory: false,
                 ),
               );
+              _refreshUiFiles();
               setState(() {});
             },
           ),
@@ -292,6 +341,18 @@ class _FileManagerState extends State<FileManager> {
         isDirectory: json['isDirectory'] as bool,
       );
     }).toList();
+    _refreshUiFiles();
+  }
+
+  void _refreshUiFiles() {
+    if (_isSearchMode && _searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      uiFiles = files
+          .where((file) => file.fileName.toLowerCase().contains(query))
+          .toList();
+    } else {
+      uiFiles = List.of(files);
+    }
   }
 
   void requestFiles(String directory) async {
@@ -304,6 +365,9 @@ class _FileManagerState extends State<FileManager> {
     }
     if (response.statusCode == 200) {
       loadFiles(response.body);
+      if (mounted) {
+        setState(() {});
+      }
     }
   }
 
@@ -321,7 +385,25 @@ class _FileManagerState extends State<FileManager> {
         file.syncMode = syncMode;
       }
     }
+    _refreshUiFiles();
     setState(() {});
+  }
+
+  void changeManagerMode(int page) {
+    if (page == 1) {
+      setState(() {
+        _isSearchMode = true;
+        textfieldText = "Search file in directory";
+        buttonText = "Search";
+      });
+    } else if (page == 0) {
+      setState(() {
+        _isSearchMode = false;
+        textfieldText = "Enter directory path";
+        buttonText = "Go";
+      });
+      _refreshUiFiles();
+    }
   }
 }
 

@@ -55,7 +55,7 @@ class FileTile extends StatelessWidget {
       style: TextStyle(
         fontSize: fontSize,
         color: textColor,
-        fontFamily: "FiraCode-Regluar",
+        fontFamily: "FiraCode-Regular",
       ),
     );
   }
@@ -93,16 +93,19 @@ class FileTile extends StatelessWidget {
           spacing: 4,
           children: [
             _getSyncModeIcon(syncMode, size: 15),
-            Column(
-              spacing: 2,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _getSyncModeText(syncMode, fontSize: 12),
-                Text(
-                  tipText,
-                  style: TextStyle(fontSize: 10, color: Colors.grey),
-                ),
-              ],
+            Flexible(
+              child: Column(
+                spacing: 2,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _getSyncModeText(syncMode, fontSize: 12),
+                  Text(
+                    tipText,
+                    style: TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -156,41 +159,65 @@ class FileTile extends StatelessWidget {
   }
 
   void _showSyncModeChangeDialog(BuildContext context) {
-    showDialog(
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) {
+      return;
+    }
+    final origin = box.localToGlobal(Offset.zero);
+    final buttonSize = box.size;
+    const gap = 4.0;
+    const dialogHeight = 130.0;
+    final screenSize = MediaQuery.sizeOf(context);
+    final placeAbove = origin.dy > dialogHeight + gap;
+
+    showGeneralDialog(
       context: context,
       barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.transparent,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          child: Container(
-            width: 110,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black38,
-                  blurRadius: 4,
-                  spreadRadius: 0,
-                  offset: Offset(0, 2),
+      transitionDuration: const Duration(milliseconds: 120),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return Stack(
+          children: [
+            Positioned(
+              // 弹窗在按钮上方,右边缘与按钮右缘对齐;宽度自适应内容。
+              right: screenSize.width - origin.dx - buttonSize.width - gap,
+              bottom: placeAbove ? screenSize.height - origin.dy + gap : null,
+              top: !placeAbove ? origin.dy + buttonSize.height + gap : null,
+              child: IntrinsicWidth(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black38,
+                        blurRadius: 4,
+                        spreadRadius: 0,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Column(
+                      spacing: 4,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildChangeSyncModeOption(SyncMode.must, context),
+                        buildChangeSyncModeOption(SyncMode.optional, context),
+                        buildChangeSyncModeOption(SyncMode.ignore, context),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Column(
-                spacing: 4,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  buildChangeSyncModeOption(SyncMode.must, context),
-                  buildChangeSyncModeOption(SyncMode.optional, context),
-                  buildChangeSyncModeOption(SyncMode.ignore, context),
-                ],
               ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -228,6 +255,8 @@ class FileTile extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
+                      fontFamily: 'FiraCode-Regular',
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -235,14 +264,18 @@ class FileTile extends StatelessWidget {
             ),
             Flexible(
               flex: 1,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () {
-                    _showSyncModeChangeDialog(context);
-                  },
-                  child: getSyncModeIcon(syncMode),
-                ),
+              child: Builder(
+                builder: (buttonContext) {
+                  return MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () {
+                        _showSyncModeChangeDialog(buttonContext);
+                      },
+                      child: getSyncModeIcon(syncMode),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -310,11 +343,11 @@ class _DirectoryTileState extends State<DirectoryTile> {
               child: Text(
                 widget.directoryName,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: hover ? Colors.blueAccent : Colors.black,
                   decoration: TextDecoration.underline,
-                  fontFamily: "FiraCode-Regluar",
+                  fontFamily: "FiraCode-Regular",
                   decorationColor: hover
                       ? Colors.blueAccent
                       : Colors.transparent,

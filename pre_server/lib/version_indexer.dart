@@ -79,7 +79,11 @@ class IndexerDatabase {
   }
 
   /// 建表并创建索引。
-  void init() {
+  void init({bool alwaysCreate = false}) {
+    if (!alwaysCreate && File(_databasePath).existsSync()) {
+      open();
+      return;
+    }
     open();
     _database
       ..execute('''
@@ -93,6 +97,7 @@ class IndexerDatabase {
       ..execute(
         'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
       );
+    
   }
 
   /// 在 [version] 中记录 [path] -> [blobHash]，已存在则覆盖。

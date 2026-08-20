@@ -33,27 +33,28 @@ class _ManagerState extends State<Manager> {
         ManagerBackground(),
         Row(
           children: [
-            FileManager(),
-            Container(
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Text('Version View'),
-                        IconButton(
-                          icon: Icon(Icons.refresh_rounded),
-                          onPressed: () {
-                            fetchVersions();
-                          },
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: VersionView(versions: fetchedVersions),
-                    ),
-                  ],
+            Expanded(flex: 5, child: FileManager()),
+            Expanded(
+              flex: 2,
+              child: Container(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Text('Version View'),
+                          IconButton(
+                            icon: Icon(Icons.refresh_rounded),
+                            onPressed: () {
+                              fetchVersions();
+                            },
+                          ),
+                        ],
+                      ),
+                      Expanded(child: VersionView(versions: fetchedVersions)),
+                    ],
+                  ),
                 ),
               ),
             ),
