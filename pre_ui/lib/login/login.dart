@@ -1,10 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:pre_ui/utils/lang.dart' as lang;
+import 'package:pre_ui/core/api/auth_repository.dart';
+import 'package:pre_ui/core/controllers/auth_controller.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/login/grid.dart';
-import 'package:pre_ui/utils/server.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+enum _LoginMessage { normal, success, error }
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -14,13 +14,68 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  String loginText = lang.translated('login_text_normal');
+  _LoginMessage _message = _LoginMessage.normal;
   final TextEditingController _controller = TextEditingController();
-  GlobalKey<_ShakingTextState> shakingTextKey = GlobalKey<_ShakingTextState>();
+  final AuthController _auth = AuthController();
+  final GlobalKey<_ShakingTextState> shakingTextKey =
+      GlobalKey<_ShakingTextState>();
   bool _obscureText = true;
 
   @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    _auth.removeListener(_onAuthChanged);
+    _controller.dispose();
+    _auth.dispose();
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _login() async {
+    final outcome = await _auth.login(_controller.text);
+    if (!mounted) {
+      return;
+    }
+    switch (outcome) {
+      case AuthOutcome.success:
+      case AuthOutcome.alreadyAuthenticated:
+        setState(() {
+          _message = _LoginMessage.success;
+        });
+        return;
+      case AuthOutcome.invalidCredentials:
+        shakingTextKey.currentState?.shake();
+        setState(() {
+          _message = _LoginMessage.error;
+        });
+        return;
+      case AuthOutcome.connectivityError:
+        // 网络/服务端错误文案已由 Controller 统一弹出，保持原提示。
+        return;
+    }
+  }
+
+  String _textFor(AppLocalizations l10n) {
+    return switch (_message) {
+      _LoginMessage.normal => l10n.loginTextNormal,
+      _LoginMessage.success => l10n.loginTextSuccess,
+      _LoginMessage.error => l10n.loginTextError,
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Stack(
         children: [
@@ -43,15 +98,19 @@ class _LoginPageState extends State<LoginPage> {
               ),
               child: Column(
                 children: [
-                  SizedBox(height: 40),
+                  const SizedBox(height: 40),
                   Text(
-                    lang.translated("login_title"),
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 40),
+                    l10n.loginTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 40,
+                      color: Colors.black87,
+                    ),
                   ),
-                  SizedBox(height: 60),
+                  const SizedBox(height: 60),
                   Row(
                     children: [
-                      Padding(padding: EdgeInsets.only(right: 82)),
+                      const Padding(padding: EdgeInsets.only(right: 82)),
                       SizedBox(
                         width: 400,
                         height: 48,
@@ -59,9 +118,8 @@ class _LoginPageState extends State<LoginPage> {
                           obscureText: _obscureText,
                           controller: _controller,
                           decoration: InputDecoration(
-                            labelText: lang.translated(
-                              "login_textfield_placeholder",
-                            ),
+                            hintText: l10n.loginTextfieldPlaceholder,
+                            hintStyle: const TextStyle(color: Colors.black54),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                               gapPadding: 10,
@@ -74,6 +132,7 @@ class _LoginPageState extends State<LoginPage> {
                           _obscureText
                               ? Icons.visibility
                               : Icons.visibility_off,
+                          color: Colors.black87,
                         ),
                         onPressed: () {
                           setState(() {
@@ -83,45 +142,26 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-                  SizedBox(height: 4),
-                  ShakingText(loginText, key: shakingTextKey),
-                  SizedBox(height: 30),
+                  const SizedBox(height: 4),
+                  ShakingText(_textFor(l10n), key: shakingTextKey),
+                  const SizedBox(height: 30),
                   SizedBox(
                     width: 400,
                     height: 48,
                     child: ElevatedButton(
-                      child: Text(
-                        lang.translated("login_button"),
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      onPressed: () async {
-                        final prefs = await SharedPreferences.getInstance();
-
-                        final response = await postData(
-                          '/login',
-                          {'password': _controller.text},
-                          true,
-                          prefs: prefs,
-                        );
-                        if (response == null) {
-                          return;
-                        }
-                        if (response.statusCode == 200 ||
-                            response.statusCode == 400) {
-                          if (response.statusCode == 200) {
-                            final data = jsonDecode(response.body);
-                            await prefs.setString('token', data['token']);
-                          }
-                          setState(() {
-                            loginText = lang.translated('login_text_success');
-                          });
-                        } else {
-                          shakingTextKey.currentState?.shake();
-                          setState(() {
-                            loginText = lang.translated('login_text_error');
-                          });
-                        }
-                      },
+                      onPressed: _auth.submitting ? null : _login,
+                      child: _auth.submitting
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              l10n.loginButton,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                   ),
                 ],
@@ -152,7 +192,7 @@ class _ShakingTextState extends State<ShakingText>
     super.initState();
     _ctl = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 600),
     );
     _xAnim = TweenSequence([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: -8.0), weight: 1),

@@ -16,7 +16,7 @@ class VersionData {
       return VersionData(
         version: e['version'] as String,
         description: e['description'] as String,
-        childVersion: e['childVersion'] as List<String>,
+        childVersion: (e['childVersion'] as List<dynamic>).cast<String>(),
         timestamp: DateTime.parse(e['timestamp'] as String),
       );
     }).toList();

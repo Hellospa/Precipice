@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 import 'package:share/share.dart';
 
@@ -35,17 +36,21 @@ class FileTile extends StatelessWidget {
     );
   }
 
-  Widget _getSyncModeText(SyncMode syncMode, {double fontSize = 10}) {
+  Widget _getSyncModeText(
+    AppLocalizations l10n,
+    SyncMode syncMode, {
+    double fontSize = 10,
+  }) {
     Color textColor = PColors.roseRed;
-    String modString = "Must";
+    String modString = l10n.syncModeMust;
     switch (syncMode) {
       case SyncMode.optional:
         textColor = PColors.lightOrange;
-        modString = "Optional";
+        modString = l10n.syncModeOptional;
         break;
       case SyncMode.ignore:
         textColor = PColors.lightBlue;
-        modString = "Ignore";
+        modString = l10n.syncModeIgnore;
         break;
       default:
         break;
@@ -60,23 +65,24 @@ class FileTile extends StatelessWidget {
     );
   }
 
-  Widget getSyncModeIcon(SyncMode syncMode) {
+  Widget getSyncModeIcon(AppLocalizations l10n, SyncMode syncMode) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
-      children: [_getSyncModeIcon(syncMode), _getSyncModeText(syncMode)],
+      children: [_getSyncModeIcon(syncMode), _getSyncModeText(l10n, syncMode)],
     );
   }
 
   Widget buildChangeSyncModeOption(SyncMode syncMode, BuildContext context) {
-    String tipText = "Client must sync this file";
+    final l10n = AppLocalizations.of(context);
+    String tipText = l10n.syncModeMustTip;
     switch (syncMode) {
       case SyncMode.optional:
-        tipText = "Client won't sync this file automatically";
+        tipText = l10n.syncModeOptionalTip;
         break;
       case SyncMode.ignore:
-        tipText = "Client won't sync this file";
+        tipText = l10n.syncModeIgnoreTip;
         break;
       default:
         break;
@@ -99,7 +105,7 @@ class FileTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _getSyncModeText(syncMode, fontSize: 12),
+                  _getSyncModeText(l10n, syncMode, fontSize: 12),
                   Text(
                     tipText,
                     style: TextStyle(fontSize: 10, color: Colors.grey),
@@ -225,6 +231,7 @@ class FileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Container(
       height: 40,
       decoration: BoxDecoration(
@@ -272,7 +279,7 @@ class FileTile extends StatelessWidget {
                       onTap: () {
                         _showSyncModeChangeDialog(buttonContext);
                       },
-                      child: getSyncModeIcon(syncMode),
+                      child: getSyncModeIcon(l10n, syncMode),
                     ),
                   );
                 },
@@ -359,16 +366,4 @@ class _DirectoryTileState extends State<DirectoryTile> {
       ),
     );
   }
-}
-
-class ElementData {
-  String fileName;
-  SyncMode syncMode;
-  final bool isDirectory;
-
-  ElementData({
-    required this.fileName,
-    required this.syncMode,
-    required this.isDirectory,
-  });
 }

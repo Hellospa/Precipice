@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:dart_frog/dart_frog.dart';
@@ -7,7 +8,7 @@ import 'package:pre_server/server_context.dart';
 Future<Response> onRequest(RequestContext context) async {
   if (context.request.method != HttpMethod.post) {
     return Response.json(
-      statusCode: 405,
+      statusCode: HttpStatus.methodNotAllowed,
       body: {'error': 'Method not allowed.'},
     );
   }
@@ -19,7 +20,7 @@ Future<Response> onRequest(RequestContext context) async {
     final token = auth.substring(7);
     if (serverContext.allowedTokens.contains(token)) {
       return Response.json(
-        statusCode: 400,
+        statusCode: HttpStatus.badRequest,
         body: {'error': 'Already authenticated.'},
       );
     }
@@ -31,13 +32,11 @@ Future<Response> onRequest(RequestContext context) async {
   if (data['password'] == serverContext.config['password']) {
     final token = generateToken();
     serverContext.allowedTokens.add(token);
-    return Response.json(
-      body: {'token': token}
-    );
+    return Response.json(statusCode: HttpStatus.ok, body: {'token': token});
   }
 
   return Response.json(
-    statusCode: 401,
+    statusCode: HttpStatus.unauthorized,
     body: {'error': 'Invalid credentials.'},
   );
 }

@@ -1,0 +1,100 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get loginTitle => 'Login Dashboard';
+
+  @override
+  String get loginButton => 'Login';
+
+  @override
+  String get loginTextNormal => 'Login to access dashboard';
+
+  @override
+  String get loginTextError => 'Invalid Administrator password';
+
+  @override
+  String get loginTextEmpty => 'Please enter your Administrator password';
+
+  @override
+  String get loginTextSuccess => 'Login successful, welcome back!';
+
+  @override
+  String get loginTextfieldPlaceholder => 'Enter Administrator password';
+
+  @override
+  String get managerGo => 'Go';
+
+  @override
+  String get managerSearch => 'Search';
+
+  @override
+  String get managerHintDirectoryPath => 'Enter directory path';
+
+  @override
+  String get managerHintSearchFile => 'Search file in directory';
+
+  @override
+  String get versionViewTitle => 'Version View';
+
+  @override
+  String get syncModeMust => 'Must';
+
+  @override
+  String get syncModeOptional => 'Optional';
+
+  @override
+  String get syncModeIgnore => 'Ignore';
+
+  @override
+  String get syncModeMustTip => 'Client must sync this file';
+
+  @override
+  String get syncModeOptionalTip =>
+      'Client won\'t sync this file automatically';
+
+  @override
+  String get syncModeIgnoreTip => 'Client won\'t sync this file';
+
+  @override
+  String get dropOverlayTitle => 'Drag and drop a file here';
+
+  @override
+  String get dropOverlayHint =>
+      'Upload any file type here. More than 100MB files are not supported.';
+
+  @override
+  String errorNetwork(String serverUrl) {
+    return 'Could not connect \'$serverUrl\', please check your internet connection or server status.';
+  }
+
+  @override
+  String errorTimeout(String serverUrl) {
+    return 'Request to \'$serverUrl\' timed out, please try again later.';
+  }
+
+  @override
+  String get errorNotFound => 'Path not found, please check your path.';
+
+  @override
+  String get errorServer =>
+      'Internal server error. Please try again later or contact the administrator.';
+
+  @override
+  String get errorBadRequest =>
+      'Bad request, please check your request parameters. You can also contact the devs.';
+
+  @override
+  String get errorUnauthorized => 'Unauthorized, please log in again.';
+
+  @override
+  String get errorUnknown =>
+      'Network error, please try again later or contact the administrator.';
+}

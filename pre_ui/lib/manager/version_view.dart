@@ -179,12 +179,16 @@ class VersionTreeLayout {
 /// （淡入淡出），滚轮上下滚动浏览。
 class VersionView extends StatefulWidget {
   final List<VersionData> versions;
+  final String? selectedVersion;
+  final ValueChanged<String>? onSelect;
   final double rowHeight;
   final double laneWidth;
 
   const VersionView({
     super.key,
     required this.versions,
+    this.selectedVersion,
+    this.onSelect,
     this.rowHeight = 48,
     this.laneWidth = 56,
   });
@@ -268,6 +272,7 @@ class _VersionViewState extends State<VersionView> {
     final radius = node.isBranchPoint ? 8.0 : 6.5;
     final isHovered =
         _hovered && _hoveredNode?.data.version == node.data.version;
+    final isSelected = widget.selectedVersion == node.data.version;
     return Positioned(
       left: node.center.dx - radius,
       top: node.center.dy - radius,
@@ -284,21 +289,29 @@ class _VersionViewState extends State<VersionView> {
             _hovered = false;
           });
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: radius * 2,
-          height: radius * 2,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isHovered ? 0.35 : 0.18),
-                blurRadius: isHovered ? 8 : 3,
-                offset: const Offset(0, 1),
+        child: GestureDetector(
+          onTap: () => widget.onSelect?.call(node.data.version),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: radius * 2,
+            height: radius * 2,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              border: Border.all(
+                color: isSelected ? PColors.darkTextColor : Colors.white,
+                width: isSelected ? 3 : 2,
               ),
-            ],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: isHovered || isSelected ? 0.35 : 0.18,
+                  ),
+                  blurRadius: isHovered || isSelected ? 8 : 3,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
           ),
         ),
       ),

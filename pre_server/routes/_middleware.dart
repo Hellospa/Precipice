@@ -1,28 +1,63 @@
+import 'dart:io';
+
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/server_logger.dart';
+
+const _corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Origin, Content-Type, authorization',
+};
 
 Handler middleware(Handler handler) {
   return handler.use((handler) {
     return (context) async {
       if (context.request.method == HttpMethod.options) {
         return Response(
-          headers: {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-            'Access-Control-Allow-Headers': 'Origin, Content-Type, authorization',
-          },
+          statusCode: HttpStatus.noContent,
+          headers: _corsHeaders,
         );
       }
 
-      final response = await handler(context);
+      // 先读取请求体用于日志（dart_frog 会缓存，handler 仍可再次读取）。
+      var body = '';
+      try {
+        body = await context.request.body();
+      } catch (_) {
+        // 部分请求没有可读取的 body，忽略。
+      }
 
-      return response.copyWith(
-        headers: {
-          ...response.headers,
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Origin, Content-Type, authorization',
-        },
-      );
+      final method = context.request.method.name.toUpperCase();
+      final stopwatch = Stopwatch()..start();
+      try {
+        final response = await handler(context);
+        stopwatch.stop();
+        serverLogger.logRequest(
+          method: method,
+          path: context.request.uri.path,
+          query: context.request.uri.query,
+          status: response.statusCode,
+          durationMs: stopwatch.elapsedMilliseconds,
+          body: body,
+        );
+        return response.copyWith(headers: _corsHeaders);
+      } catch (error, stackTrace) {
+        stopwatch.stop();
+        serverLogger.logRequest(
+          method: method,
+          path: context.request.uri.path,
+          query: context.request.uri.query,
+          status: 500,
+          durationMs: stopwatch.elapsedMilliseconds,
+          body: body,
+        );
+        serverLogger.insideLog(
+          'handler error: $method ${context.request.uri.path}',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        rethrow;
+      }
     };
   });
 }

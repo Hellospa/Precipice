@@ -1,9 +1,0 @@
-{
-    "login_title": "Login Dashboard",
-    "login_button": "Login",
-    "login_text_normal": "Login to access dashboard",
-    "login_text_error": "Invalid Administrator password",
-    "login_text_empty": "Please enter your Administrator password",
-    "login_text_success": "Login successful, welcome back!",
-    "login_textfield_placeholder": "Enter Administrator password"
-}

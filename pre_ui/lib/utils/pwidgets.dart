@@ -8,7 +8,8 @@ class PreicpreIconButton extends StatefulWidget {
   final double width;
   final double height;
 
-  const PreicpreIconButton({super.key, 
+  const PreicpreIconButton({
+    super.key,
     required this.child,
     this.onPressed,
     this.height = 40,

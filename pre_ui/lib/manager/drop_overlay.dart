@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dotted_border/dotted_border.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
 import 'dart:ui' as ui;
 
 class DropOverlay extends StatefulWidget {
@@ -29,6 +30,7 @@ class _DropOverlayState extends State<DropOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AnimatedOpacity(
       opacity: _visible ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 200),
@@ -63,14 +65,14 @@ class _DropOverlayState extends State<DropOverlay> {
                         scale: 1.2,
                       ),
                       Text(
-                        'Drag and drop a file here',
+                        l10n.dropOverlayTitle,
                         style: TextStyle(
                           fontSize: 24,
                           color: const Color.fromARGB(255, 39, 55, 63),
                         ),
                       ),
                       Text(
-                        'Upload any file type here. More than 100MB files are not supported.',
+                        l10n.dropOverlayHint,
                         style: TextStyle(
                           fontSize: 14,
                           color: const Color.fromARGB(255, 109, 134, 148),

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pre_ui/core/api/api_exception.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 import 'package:pre_ui/utils/pwidgets.dart';
 
@@ -25,9 +27,29 @@ class MessageEvent {
   }
 }
 
+/// 消息内容：要么是直接展示的文案，要么是需要本地化的 API 错误。
+sealed class MessageContent {
+  const MessageContent();
+}
+
+/// 直接展示的文案（例如服务端返回的原文）。
+class TextMessageContent extends MessageContent {
+  const TextMessageContent(this.text);
+
+  final String text;
+}
+
+/// 需要按当前语言翻译的 API 错误。
+class ApiErrorMessageContent extends MessageContent {
+  const ApiErrorMessageContent(this.code, [this.params = const {}]);
+
+  final ApiErrorCode code;
+  final Map<String, Object?> params;
+}
+
 class MessageData {
   final MessageType type;
-  final String message;
+  final MessageContent content;
   final DateTime timestamp;
   final int id;
 
@@ -36,7 +58,7 @@ class MessageData {
 
   MessageData({
     required this.type,
-    required this.message,
+    required this.content,
     required this.timestamp,
     required this.id,
     this.duration = 4.0,
@@ -44,14 +66,14 @@ class MessageData {
 
   MessageData copyWith({
     MessageType? type,
-    String? message,
+    MessageContent? content,
     DateTime? timestamp,
     int? id,
     double? duration,
   }) {
     return MessageData(
       type: type ?? this.type,
-      message: message ?? this.message,
+      content: content ?? this.content,
       timestamp: timestamp ?? this.timestamp,
       id: id ?? this.id,
       duration: duration ?? this.duration,
@@ -60,7 +82,7 @@ class MessageData {
 
   @override
   String toString() {
-    return 'MessageData(type: $type, message: $message, timestamp: $timestamp, id: $id, duration: $duration)';
+    return 'MessageData(type: $type, content: $content, timestamp: $timestamp, id: $id, duration: $duration)';
   }
 }
 
@@ -78,13 +100,32 @@ class MsgStackData with ChangeNotifier {
   }
 
   void push(MessageType type, String message, {double? duration = 4.0}) {
-    final pushed = MessageData(
-      id: _messageCount,
-      type: type,
-      message: message,
-      duration: duration,
-      timestamp: DateTime.now(),
+    _add(
+      MessageData(
+        type: type,
+        content: TextMessageContent(message),
+        duration: duration,
+        id: _messageCount,
+        timestamp: DateTime.now(),
+      ),
     );
+  }
+
+  /// 推送一个需要本地化的 API 错误。
+  void pushError(ApiException error, {double? duration = 4.0}) {
+    _add(
+      MessageData(
+        type: MessageType.error,
+        content: ApiErrorMessageContent(error.code, error.params),
+        duration: duration,
+        id: _messageCount,
+        timestamp: DateTime.now(),
+      ),
+    );
+  }
+
+  void _add(MessageData pushed) {
+    final duration = pushed.duration;
     _messageCount++;
     messages.add(pushed);
     if (duration != null) {
@@ -140,7 +181,7 @@ class _MessageStackState extends State<MessageStack> {
         );
       } else if (event.type == MessageEventType.remove) {
         _listKey.currentState?.removeItem(event.index, (context, animation) {
-          return _buildMessageWidget(event.message, animation);
+          return _buildMessageWidget(context, event.message, animation);
         }, duration: const Duration(milliseconds: 300));
       }
     });
@@ -167,6 +208,7 @@ class _MessageStackState extends State<MessageStack> {
             initialItemCount: MsgStackData().messages.length,
             itemBuilder: (context, index, animation) {
               return _buildMessageWidget(
+                context,
                 MsgStackData().messages[index],
                 animation,
               );
@@ -177,7 +219,11 @@ class _MessageStackState extends State<MessageStack> {
     );
   }
 
-  Widget _buildMessageWidget(MessageData message, Animation<double> animation) {
+  Widget _buildMessageWidget(
+    BuildContext context,
+    MessageData message,
+    Animation<double> animation,
+  ) {
     final curved = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutBack,
@@ -218,7 +264,7 @@ class _MessageStackState extends State<MessageStack> {
                 spiltLine(getPrimaryColor(message.type)),
                 Expanded(
                   child: Text(
-                    message.message,
+                    _resolveContent(context, message.content),
                     style: TextStyle(color: PColors.darkTextColor),
                   ),
                 ),
@@ -247,6 +293,35 @@ class _MessageStackState extends State<MessageStack> {
         ),
       ),
     );
+  }
+
+  String _resolveContent(BuildContext context, MessageContent content) {
+    final l10n = AppLocalizations.of(context);
+    return switch (content) {
+      TextMessageContent(:final text) => text,
+      ApiErrorMessageContent(:final code, :final params) => _apiErrorText(
+        l10n,
+        code,
+        params,
+      ),
+    };
+  }
+
+  String _apiErrorText(
+    AppLocalizations l10n,
+    ApiErrorCode code,
+    Map<String, Object?> params,
+  ) {
+    final serverUrl = '${params['serverUrl'] ?? ''}';
+    return switch (code) {
+      ApiErrorCode.network => l10n.errorNetwork(serverUrl),
+      ApiErrorCode.timeout => l10n.errorTimeout(serverUrl),
+      ApiErrorCode.badRequest => l10n.errorBadRequest,
+      ApiErrorCode.unauthorized => l10n.errorUnauthorized,
+      ApiErrorCode.notFound => l10n.errorNotFound,
+      ApiErrorCode.server => l10n.errorServer,
+      ApiErrorCode.unknown => l10n.errorUnknown,
+    };
   }
 
   Color getPrimaryColor(MessageType type) {

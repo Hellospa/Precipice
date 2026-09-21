@@ -1,29 +1,81 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:pre_ui/core/controllers/file_browser_controller.dart';
+import 'package:pre_ui/core/controllers/version_controller.dart';
+import 'package:pre_ui/core/storage/manager_store.dart';
 import 'package:pre_ui/manager/file_manager.dart';
-import 'package:pre_ui/manager/version_view.dart';
 import 'package:pre_ui/manager/manager_background.dart';
-import 'package:pre_ui/utils/server.dart';
-import 'package:share/version_data.dart';
+import 'package:pre_ui/manager/version_panel.dart';
+import 'package:pre_ui/manager/drop_overlay.dart';
+import 'package:pre_ui/utils/drag_service.dart';
+import 'package:pre_ui/utils/message_service.dart';
 
 class Manager extends StatefulWidget {
   const Manager({super.key});
+
   @override
   _ManagerState createState() => _ManagerState();
 }
 
 class _ManagerState extends State<Manager> {
-  List<VersionData> fetchedVersions = [];
-  void fetchVersions() async {
-    final response = await postData('api/version', {'command': 'list'}, false);
+  late final VersionController _versionController;
+  late final FileBrowserController _fileBrowser;
 
-    if (response != null && response.statusCode == 200) {
-      final List<dynamic> jsonData = jsonDecode(response.body);
-      setState(() {
-        fetchedVersions = VersionData.fromJson(jsonData);
-      });
+  @override
+  void initState() {
+    super.initState();
+    _fileBrowser = FileBrowserController();
+    _versionController = VersionController();
+    _versionController.addListener(_onVersionSelectionChanged);
+    _bootstrap();
+  }
+
+  /// 启动时机：先读本地缓存的版本 id。
+  ///
+  /// - 有缓存：并行加载目录与版本列表；
+  /// - 无缓存：等版本列表回来，由 `VersionController` 选中时间最新的版本，
+  ///   再经 [_onVersionSelectionChanged] 触发目录加载。
+  Future<void> _bootstrap() async {
+    final cached = await ManagerStore.instance.readCurrentVersion();
+    if (!mounted) {
+      return;
     }
+    if (cached != null && cached.isNotEmpty) {
+      _fileBrowser.restoreVersion(cached);
+      _versionController.select(cached);
+      await Future.wait([_fileBrowser.reload(), _versionController.refresh()]);
+      return;
+    }
+    await _versionController.refresh();
+    if (!mounted) {
+      return;
+    }
+    // 版本列表为空或拉取失败时没有任何选中项，回退到服务端默认版本。
+    if ((_versionController.selectedVersion ?? '').isEmpty) {
+      await _fileBrowser.reload();
+    }
+  }
+
+  /// 用户点选版本：只更新选中态，后续统一由监听处理。
+  void _onVersionSelected(String version) {
+    _versionController.select(version);
+  }
+
+  /// 选中版本变化（用户点击 / 无缓存时的默认选中）都走这里，
+  /// `setVersion` 内部会写回 prefs 并刷新文件列表。
+  void _onVersionSelectionChanged() {
+    final selected = _versionController.selectedVersion;
+    if (selected == null || selected.isEmpty) {
+      return;
+    }
+    _fileBrowser.setVersion(selected);
+  }
+
+  @override
+  void dispose() {
+    _versionController.removeListener(_onVersionSelectionChanged);
+    _versionController.dispose();
+    _fileBrowser.dispose();
+    super.dispose();
   }
 
   @override
@@ -33,32 +85,22 @@ class _ManagerState extends State<Manager> {
         ManagerBackground(),
         Row(
           children: [
-            Expanded(flex: 5, child: FileManager()),
+            Expanded(flex: 5, child: FileManager(controller: _fileBrowser)),
             Expanded(
               flex: 2,
-              child: Container(
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Text('Version View'),
-                          IconButton(
-                            icon: Icon(Icons.refresh_rounded),
-                            onPressed: () {
-                              fetchVersions();
-                            },
-                          ),
-                        ],
-                      ),
-                      Expanded(child: VersionView(versions: fetchedVersions)),
-                    ],
-                  ),
-                ),
+              child: VersionPanel(
+                controller: _versionController,
+                onVersionSelected: _onVersionSelected,
               ),
             ),
           ],
+        ),
+        MessageStack(),
+        ValueListenableBuilder(
+          valueListenable: DragService.instance.dragging,
+          builder: (_, dragging, _) {
+            return dragging.dragging ? DropOverlay() : const SizedBox.shrink();
+          },
         ),
       ],
     );

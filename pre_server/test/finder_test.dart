@@ -54,7 +54,7 @@ void main() {
 
   test('list 根目录返回直接子项', () async {
     final response = route.list('', context());
-    expect(response.statusCode, 200);
+    expect(response.statusCode, HttpStatus.ok);
 
     final body = jsonDecode(await response.body()) as Map<String, dynamic>;
     expect(body['version'], 'v1');
@@ -66,7 +66,7 @@ void main() {
 
   test('list 子目录返回文件与文件夹，syncMode 按文件计算', () async {
     final response = route.list('mods/', context());
-    expect(response.statusCode, 200);
+    expect(response.statusCode, HttpStatus.ok);
 
     final body = jsonDecode(await response.body()) as Map<String, dynamic>;
     final elements = (body['elements'] as List).cast<Map<String, dynamic>>();
@@ -78,7 +78,7 @@ void main() {
 
   test('list 不存在的目录返回 404', () async {
     final response = route.list('nope', context());
-    expect(response.statusCode, 404);
+    expect(response.statusCode, HttpStatus.notFound);
   });
 
   test('update add 写入 blob 和索引', () {
@@ -93,7 +93,7 @@ void main() {
       context(),
     );
 
-    expect(response.statusCode, 200);
+    expect(response.statusCode, HttpStatus.ok);
     final hash = indexer.getBlobHash('v1', 'mods/new.jar');
     expect(hash, isNotNull);
     expect(blob.contains(hash!), isTrue);
@@ -114,7 +114,7 @@ void main() {
       context(),
     );
 
-    expect(response.statusCode, 200);
+    expect(response.statusCode, HttpStatus.ok);
     expect(indexer.getBlobHash('v1', 'mods/old.jar'), isNull);
     expect(indexer.getBlobHash('v1', 'mods/new.jar'), hash);
   });
@@ -131,7 +131,7 @@ void main() {
       context(),
     );
 
-    expect(response.statusCode, 200);
+    expect(response.statusCode, HttpStatus.ok);
     expect(syncManager.getSyncMode('b.jar'), SyncMode.ignore);
   });
 }

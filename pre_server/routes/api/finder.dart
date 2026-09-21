@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dart_frog/dart_frog.dart';
@@ -25,7 +26,10 @@ Future<Response> onRequest(RequestContext context) async {
         version: version,
       );
     default:
-      return Response(statusCode: 400, body: 'Invalid command');
+      return Response(
+        statusCode: HttpStatus.badRequest,
+        body: 'Invalid command',
+      );
   }
 }
 
@@ -40,7 +44,10 @@ Response list(String path, RequestContext context, {String? version}) {
 
   final children = indexer.listDirectory(versionName, dirPath);
   if (children.isEmpty) {
-    return Response(statusCode: 404, body: 'Directory not found');
+    return Response(
+      statusCode: HttpStatus.notFound,
+      body: 'Directory not found',
+    );
   }
 
   final elements = [
@@ -54,13 +61,14 @@ Response list(String path, RequestContext context, {String? version}) {
       },
   ];
 
-  return Response(
-    body: jsonEncode({
+  return Response.json(
+    statusCode: HttpStatus.ok,
+    body: {
       'version': versionName,
       'path': dirPath,
       'syncMode': syncManager.defaultMode.name,
       'elements': elements,
-    }),
+    },
   );
 }
 
@@ -92,7 +100,7 @@ Response update(
         final mode = SyncMode.values.asNameMap()[modeName];
         if (mode == null) {
           return Response(
-            statusCode: 400,
+            statusCode: HttpStatus.badRequest,
             body: 'Invalid sync mode: $modeName',
           );
         }
@@ -100,7 +108,7 @@ Response update(
         syncManager.addSpecification(task.path, mode);
     }
   }
-  return Response(body: 'Tasks completed');
+  return Response(statusCode: HttpStatus.ok, body: 'Tasks completed');
 }
 
 /// 重命名：读旧 blob 内容写入新路径，再删除旧索引。

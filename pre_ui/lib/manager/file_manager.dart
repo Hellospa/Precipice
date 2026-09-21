@@ -1,75 +1,46 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:pre_ui/core/controllers/file_browser_controller.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/manager/file.dart';
-import 'package:pre_ui/utils/drag_service.dart';
-import 'package:pre_ui/utils/server.dart';
 import 'package:pre_ui/utils/standrand_widgets.dart';
-import 'package:pre_ui/utils/undo_list.dart';
-import 'package:share/share.dart';
 
 class FileManager extends StatefulWidget {
-  const FileManager({super.key});
+  const FileManager({super.key, required this.controller});
+
+  /// 由 Manager 持有，方便版本切换时驱动文件列表刷新。
+  final FileBrowserController controller;
 
   @override
   _FileManagerState createState() => _FileManagerState();
 }
 
 class _FileManagerState extends State<FileManager> {
-  /// 当前浏览的虚拟路径，'' 为版本根目录（对应服务器 finder 的 list）。
-  String currentDirectory = '';
-  List<ElementData> files = [];
-  List<ElementData> uiFiles = [];
-  UndoList<FileTask> fileTasks = UndoList<FileTask>();
+  final TextEditingController directoryController = TextEditingController();
 
-  bool _isSearchMode = false;
-  String _searchQuery = '';
-
-  TextEditingController directoryController = TextEditingController();
-
-  ValueNotifier<DragState> dragging = DragService.instance.dragging;
-  late final VoidCallback _draggingListener;
-
-  String textfieldText = 'Enter directory path';
-  String buttonText = "Go";
+  FileBrowserController get _browser => widget.controller;
 
   @override
   void initState() {
     super.initState();
-
-    requestFiles(currentDirectory);
-    directoryController.text = currentDirectory;
-
-    _draggingListener = () {
-      if (dragging.value.data.isNotEmpty) {
-        if (fileTasks.currentIndex < fileTasks.items.length - 1) {
-          fileTasks.cover();
-        }
-        for (final data in dragging.value.data) {
-          final path = joinPath(currentDirectory, data.$1);
-          fileTasks.add(FileTask(path, FileTaskType.add, data.$2));
-          debugPrint('Added task: $path');
-          files.add(
-            ElementData(
-              fileName: data.$1,
-              syncMode: SyncMode.must,
-              isDirectory: false,
-            ),
-          );
-          debugPrint('Added ElementData: ${files.last.fileName}');
-        }
-        _refreshUiFiles();
-      }
-      setState(() {});
-    };
-    dragging.addListener(_draggingListener);
+    directoryController.text = _browser.currentDirectory;
+    _browser.addListener(_onBrowserChanged);
   }
 
   @override
   void dispose() {
-    dragging.removeListener(_draggingListener);
+    _browser.removeListener(_onBrowserChanged);
+    directoryController.dispose();
     super.dispose();
+  }
+
+  void _onBrowserChanged() {
+    if (!mounted) {
+      return;
+    }
+    if (directoryController.text != _browser.currentDirectory) {
+      directoryController.text = _browser.currentDirectory;
+    }
+    setState(() {});
   }
 
   @override
@@ -86,48 +57,29 @@ class _FileManagerState extends State<FileManager> {
         child: Column(
           spacing: 8,
           children: [
-            _showTopToolbar(),
-            DirectoryTile(
-              directoryName: '..',
-              onTap: () {
-                if (currentDirectory.isEmpty) {
-                  return;
-                }
-                currentDirectory = parentPath(currentDirectory);
-                requestFiles(currentDirectory);
-                setState(() {
-                  directoryController.text = currentDirectory;
-                });
-              },
-            ),
+            _showTopToolbar(context),
+            DirectoryTile(directoryName: '..', onTap: _browser.goUp),
             Expanded(
               child: RepaintBoundary(
                 child: ListView.builder(
                   itemExtent: 48,
-                  itemCount: uiFiles.length,
+                  itemCount: _browser.uiFiles.length,
                   itemBuilder: (context, index) {
-                    final file = uiFiles[index];
+                    final file = _browser.uiFiles[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: file.isDirectory
                           ? DirectoryTile(
                               directoryName: file.fileName,
                               onTap: () {
-                                currentDirectory = joinPath(
-                                  currentDirectory,
-                                  file.fileName,
-                                );
-                                requestFiles(currentDirectory);
-                                setState(() {
-                                  directoryController.text = currentDirectory;
-                                });
+                                _browser.openDirectory(file.fileName);
                               },
                             )
                           : FileTile(
                               fileName: file.fileName,
                               syncMode: file.syncMode,
-                              parentDir: currentDirectory,
-                              onSyncModeChanged: _syncModeChanged,
+                              parentDir: _browser.currentDirectory,
+                              onSyncModeChanged: _browser.changeSyncMode,
                             ),
                     );
                   },
@@ -140,7 +92,14 @@ class _FileManagerState extends State<FileManager> {
     );
   }
 
-  Widget _showTopToolbar() {
+  Widget _showTopToolbar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final buttonText = _browser.isSearchMode
+        ? l10n.managerSearch
+        : l10n.managerGo;
+    final fieldHint = _browser.isSearchMode
+        ? l10n.managerHintSearchFile
+        : l10n.managerHintDirectoryPath;
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
@@ -163,7 +122,7 @@ class _FileManagerState extends State<FileManager> {
               height: 28,
               child: PageView(
                 scrollDirection: Axis.vertical,
-                onPageChanged: changeManagerMode,
+                onPageChanged: _browser.changeMode,
                 children: [
                   Image.asset(
                     'assets/images/manager/folder.png',
@@ -183,15 +142,35 @@ class _FileManagerState extends State<FileManager> {
           ),
           Flexible(
             flex: 1,
-            child: Text(
-              currentDirectory.isEmpty ? '/' : currentDirectory,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color.fromARGB(200, 96, 125, 139),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _browser.currentDirectory.isEmpty
+                      ? '/'
+                      : _browser.currentDirectory,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color.fromARGB(200, 96, 125, 139),
+                  ),
+                ),
+                Text(
+                  _browser.currentVersion.isEmpty
+                      ? 'unknown version'
+                      : _browser.currentVersion,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    height: 1.0,
+                    fontWeight: FontWeight.normal,
+                    color: Color.fromARGB(197, 147, 163, 170),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -208,19 +187,17 @@ class _FileManagerState extends State<FileManager> {
                       controller: directoryController,
                       decoration: InputDecoration(
                         focusColor: Colors.blueGrey,
-                        hintText: textfieldText,
+                        hintText: fieldHint,
+                        hintStyle: const TextStyle(
+                          color: Color.fromARGB(198, 112, 120, 124),
+                        ),
                       ),
                       onSubmitted: (value) {
-                        if (_isSearchMode) {
-                          _searchQuery = value;
-                          _refreshUiFiles();
-                          setState(() {});
+                        if (_browser.isSearchMode) {
+                          _browser.search(value);
                           return;
                         }
-                        currentDirectory = normalizePath(value);
-                        requestFiles(currentDirectory);
-                        directoryController.text = currentDirectory;
-                        setState(() {});
+                        _browser.goTo(value);
                       },
                     ),
                   ),
@@ -229,16 +206,12 @@ class _FileManagerState extends State<FileManager> {
             ),
           ),
           ElevatedButton(
-            onPressed: () async {
-              if (_isSearchMode) {
-                _searchQuery = directoryController.text;
-                _refreshUiFiles();
-                setState(() {});
+            onPressed: () {
+              if (_browser.isSearchMode) {
+                _browser.search(directoryController.text);
                 return;
               }
-              currentDirectory = normalizePath(directoryController.text);
-              requestFiles(currentDirectory);
-              setState(() {});
+              _browser.goTo(directoryController.text);
             },
             child: AnimatedSwitcher(
               duration: Durations.short4,
@@ -249,10 +222,7 @@ class _FileManagerState extends State<FileManager> {
           ),
           CircleLoadingButton(
             enableFaild: true,
-            onPressed: () async {
-              requestFiles(currentDirectory);
-              setState(() {});
-            },
+            onPressed: _browser.reload,
             child: Image.asset(
               'assets/images/manager/refresh.png',
               width: 30,
@@ -264,183 +234,32 @@ class _FileManagerState extends State<FileManager> {
             height: 40,
             child: CircleLoadingButton(
               enableFaild: true,
+              onPressed: _browser.upload,
               child: Image.asset(
                 'assets/images/manager/upload.png',
                 width: 30,
                 height: 30,
               ),
-              onPressed: () async {
-                final tasks = optimizeTasks(fileTasks.getHistory());
-                final response = await postData('api/finder', {
-                  'command': "update",
-                  'tasks': tasksToBytes(tasks),
-                }, true);
-                if (response == null) {
-                  throw Exception('Network error');
-                }
-                if (response.statusCode == 200) {
-                  fileTasks.clearFrom(0);
-                }
-                setState(() {});
-              },
             ),
           ),
           PreicpreIconButton(
+            onPressed: _browser.undo,
             child: Image.asset(
               'assets/images/manager/undo.png',
               width: 30,
               height: 30,
             ),
-            onPressed: () {
-              if (fileTasks.currentIndex <= 0) {
-                return;
-              }
-              fileTasks.undo();
-              if (files.isNotEmpty) {
-                files.removeLast();
-              }
-              _refreshUiFiles();
-              setState(() {});
-            },
           ),
           PreicpreIconButton(
+            onPressed: _browser.redo,
             child: Image.asset(
               'assets/images/manager/redo.png',
               width: 30,
               height: 30,
             ),
-            onPressed: () {
-              if (fileTasks.currentIndex >= fileTasks.items.length - 1) {
-                return;
-              }
-              fileTasks.redo();
-              final redo = fileTasks.getNow()!;
-              files.add(
-                ElementData(
-                  fileName: baseName(redo.path),
-                  syncMode: SyncMode.must,
-                  isDirectory: false,
-                ),
-              );
-              _refreshUiFiles();
-              setState(() {});
-            },
           ),
         ],
       ),
     );
   }
-
-  void loadFiles(String responseString) {
-    final listData = jsonDecode(responseString) as Map<String, dynamic>;
-    files = (listData['elements'] as List<dynamic>).map((file) {
-      final json = file as Map<String, dynamic>;
-      return ElementData(
-        fileName: json['name'] as String,
-        syncMode: SyncMode.values.byName(json['syncMode'] as String),
-        isDirectory: json['isDirectory'] as bool,
-      );
-    }).toList();
-    _refreshUiFiles();
-  }
-
-  void _refreshUiFiles() {
-    if (_isSearchMode && _searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      uiFiles = files
-          .where((file) => file.fileName.toLowerCase().contains(query))
-          .toList();
-    } else {
-      uiFiles = List.of(files);
-    }
-  }
-
-  void requestFiles(String directory) async {
-    final response = await postData('api/finder', {
-      'path': directory,
-      'command': 'list',
-    }, true);
-    if (response == null) {
-      return;
-    }
-    if (response.statusCode == 200) {
-      loadFiles(response.body);
-      if (mounted) {
-        setState(() {});
-      }
-    }
-  }
-
-  void _syncModeChanged(String fileName, SyncMode syncMode) {
-    fileTasks.add(
-      FileTask(
-        joinPath(currentDirectory, fileName),
-        FileTaskType.changeSyncMode,
-        Uint8List.fromList(utf8.encode(syncMode.name)),
-      ),
-    );
-    fileTasks.cover();
-    for (var file in files) {
-      if (file.fileName == fileName) {
-        file.syncMode = syncMode;
-      }
-    }
-    _refreshUiFiles();
-    setState(() {});
-  }
-
-  void changeManagerMode(int page) {
-    if (page == 1) {
-      setState(() {
-        _isSearchMode = true;
-        textfieldText = "Search file in directory";
-        buttonText = "Search";
-      });
-    } else if (page == 0) {
-      setState(() {
-        _isSearchMode = false;
-        textfieldText = "Enter directory path";
-        buttonText = "Go";
-      });
-      _refreshUiFiles();
-    }
-  }
-}
-
-/// 把虚拟路径规范化为不带首尾斜杠的相对路径（'' 为根）。
-String normalizePath(String path) {
-  var normalized = path.replaceAll(r'\', '/').trim();
-  while (normalized.startsWith('/')) {
-    normalized = normalized.substring(1);
-  }
-  while (normalized.endsWith('/') && normalized.isNotEmpty) {
-    normalized = normalized.substring(0, normalized.length - 1);
-  }
-  return normalized;
-}
-
-/// 拼接虚拟路径，自动规范化。
-String joinPath(String parent, String name) {
-  final base = normalizePath(parent);
-  final child = normalizePath(name);
-  return base.isEmpty ? child : '$base/$child';
-}
-
-/// 返回父目录，根目录返回 ''。
-String parentPath(String path) {
-  final normalized = normalizePath(path);
-  if (normalized.isEmpty) {
-    return '';
-  }
-  final index = normalized.lastIndexOf('/');
-  return index < 0 ? '' : normalized.substring(0, index);
-}
-
-/// 返回路径最后一段（文件名/文件夹名）。
-String baseName(String path) {
-  final normalized = normalizePath(path);
-  if (normalized.isEmpty) {
-    return normalized;
-  }
-  return normalized.substring(normalized.lastIndexOf('/') + 1);
 }

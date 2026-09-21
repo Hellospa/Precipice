@@ -11,6 +11,9 @@ Handler middleware(Handler handler) {
   //   if (token != null && serverContext.allowedTokens.contains(token)) {
   //     return handler(context);
   //   }
-  //   return Response(statusCode: 401, body: 'Unauthorized');
+  //   return Response(
+  //     statusCode: HttpStatus.unauthorized,
+  //     body: 'Unauthorized',
+  //   );
   // };
 }

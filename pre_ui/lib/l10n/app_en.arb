@@ -1,0 +1,49 @@
+{
+  "@@locale": "en",
+
+  "loginTitle": "Login Dashboard",
+  "loginButton": "Login",
+  "loginTextNormal": "Login to access dashboard",
+  "loginTextError": "Invalid Administrator password",
+  "loginTextEmpty": "Please enter your Administrator password",
+  "loginTextSuccess": "Login successful, welcome back!",
+  "loginTextfieldPlaceholder": "Enter Administrator password",
+
+  "managerGo": "Go",
+  "managerSearch": "Search",
+  "managerHintDirectoryPath": "Enter directory path",
+  "managerHintSearchFile": "Search file in directory",
+  "versionViewTitle": "Version View",
+
+  "syncModeMust": "Must",
+  "syncModeOptional": "Optional",
+  "syncModeIgnore": "Ignore",
+  "syncModeMustTip": "Client must sync this file",
+  "syncModeOptionalTip": "Client won't sync this file automatically",
+  "syncModeIgnoreTip": "Client won't sync this file",
+
+  "dropOverlayTitle": "Drag and drop a file here",
+  "dropOverlayHint": "Upload any file type here. More than 100MB files are not supported.",
+
+  "errorNetwork": "Could not connect '{serverUrl}', please check your internet connection or server status.",
+  "@errorNetwork": {
+    "placeholders": {
+      "serverUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "errorTimeout": "Request to '{serverUrl}' timed out, please try again later.",
+  "@errorTimeout": {
+    "placeholders": {
+      "serverUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNotFound": "Path not found, please check your path.",
+  "errorServer": "Internal server error. Please try again later or contact the administrator.",
+  "errorBadRequest": "Bad request, please check your request parameters. You can also contact the devs.",
+  "errorUnauthorized": "Unauthorized, please log in again.",
+  "errorUnknown": "Network error, please try again later or contact the administrator."
+}

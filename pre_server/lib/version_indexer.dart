@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -75,6 +76,23 @@ class IndexerDatabase {
       File(_databasePath).parent.createSync(recursive: true);
       _database = sqlite3.open(_databasePath);
       _opened = true;
+      _loadVersionData();
+    }
+  }
+
+  /// 从 `indexer/versions.json` 加载版本树记录（不存在或损坏时保持空列表）。
+  void _loadVersionData() {
+    final file = File('$folderPath/indexer/versions.json');
+    if (!file.existsSync()) {
+      return;
+    }
+    try {
+      versionData = VersionData.fromJson(
+        jsonDecode(file.readAsStringSync()) as List<dynamic>,
+      );
+    } catch (_) {
+      // 版本树数据损坏时不阻塞启动，后续 copyFrom 会重建内存记录。
+      versionData = [];
     }
   }
 
@@ -97,7 +115,6 @@ class IndexerDatabase {
       ..execute(
         'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
       );
-    
   }
 
   /// 在 [version] 中记录 [path] -> [blobHash]，已存在则覆盖。
