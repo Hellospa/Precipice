@@ -45,6 +45,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get versionViewTitle => 'Version View';
 
   @override
+  String get unknownVersion => 'unknown version';
+
+  @override
   String get syncModeMust => 'Must';
 
   @override
@@ -69,6 +72,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dropOverlayHint =>
       'Upload any file type here. More than 100MB files are not supported.';
+
+  @override
+  String get tileMenuOpen => 'Open';
+
+  @override
+  String get tileMenuGoUp => 'Go to parent';
+
+  @override
+  String get tileMenuSyncMode => 'Sync mode';
+
+  @override
+  String get tileMenuActions => 'Actions';
+
+  @override
+  String get tileMenuCopyPath => 'Copy path';
+
+  @override
+  String get tileMenuCopied => 'Path copied to clipboard';
+
+  @override
+  String get tileMenuDelete => 'Delete';
+
+  @override
+  String get tileMenuDeleteFile => 'Delete file';
+
+  @override
+  String get tileMenuDeleteDirectory => 'Delete folder';
+
+  @override
+  String tileMenuDeleteFileHint(String name) {
+    return 'Delete \"$name\"? It only goes into the pending list; click Upload to apply.';
+  }
+
+  @override
+  String tileMenuDeleteDirectoryHint(String name) {
+    return 'Delete folder \"$name\"? Every file inside it is deleted too. It only goes into the pending list; click Upload to apply.';
+  }
 
   @override
   String errorNetwork(String serverUrl) {

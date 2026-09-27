@@ -14,6 +14,7 @@
   "managerHintDirectoryPath": "Enter directory path",
   "managerHintSearchFile": "Search file in directory",
   "versionViewTitle": "Version View",
+  "unknownVersion": "unknown version",
 
   "syncModeMust": "Must",
   "syncModeOptional": "Optional",
@@ -24,6 +25,32 @@
 
   "dropOverlayTitle": "Drag and drop a file here",
   "dropOverlayHint": "Upload any file type here. More than 100MB files are not supported.",
+
+  "tileMenuOpen": "Open",
+  "tileMenuGoUp": "Go to parent",
+  "tileMenuSyncMode": "Sync mode",
+  "tileMenuActions": "Actions",
+  "tileMenuCopyPath": "Copy path",
+  "tileMenuCopied": "Path copied to clipboard",
+  "tileMenuDelete": "Delete",
+  "tileMenuDeleteFile": "Delete file",
+  "tileMenuDeleteDirectory": "Delete folder",
+  "tileMenuDeleteFileHint": "Delete \"{name}\"? It only goes into the pending list; click Upload to apply.",
+  "@tileMenuDeleteFileHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tileMenuDeleteDirectoryHint": "Delete folder \"{name}\"? Every file inside it is deleted too. It only goes into the pending list; click Upload to apply.",
+  "@tileMenuDeleteDirectoryHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
 
   "errorNetwork": "Could not connect '{serverUrl}', please check your internet connection or server status.",
   "@errorNetwork": {

@@ -33,6 +33,9 @@ class AppPreferences {
     }
     // 并发调用时共享同一个 Future，避免重复 getInstance。
     return _loading ??= SharedPreferences.getInstance().then((prefs) {
+      if (prefs.get('global.mainLanguage') == null) {
+        prefs.setString('global.mainLanguage', 'en_us');
+      }
       _prefs = prefs;
       return prefs;
     });

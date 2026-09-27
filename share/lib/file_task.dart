@@ -72,27 +72,29 @@ List<FileTask> tasksFromBytes(Uint8List bytes) {
   return result;
 }
 
+/// 上传前的任务归并。
+///
+/// 一条路径在一次上传里只关心两件互不影响的事：**最终内容**是什么、
+/// **最终同步模式**是什么。中间的过渡状态没有意义，所以按这两个维度分别只
+/// 保留最后一次操作：
+///
+/// - 内容类：`add` / `modify` / `delete` / `rename`，后一次覆盖前一次；
+/// - 同步模式类：`changeSyncMode`，后一次覆盖前一次。
+///
+/// 两类分开归并，才不会把「改同步模式」和「换文件内容」这两件正交的事误合并：
+/// 例如先给 `a.jar` 改同步模式、再拖入同名新文件，两条任务都应该保留。
+///
+/// 结果顺序按各自最后一次出现的下标排列，避免跨路径的依赖（例如 rename 之后
+/// 又操作新路径）被重排。
 List<FileTask> optimizeTasks(List<FileTask> tasks) {
-  final Map<String, FileTask> taskMap = {};
-
-  for (final task in tasks) {
-    final key = task.path;
-
-    if (taskMap.containsKey(key)) {
-      final existing = taskMap[key]!;
-
-      if ((existing.type == FileTaskType.add &&
-              task.type == FileTaskType.delete) ||
-          (existing.type == FileTaskType.delete &&
-              task.type == FileTaskType.add)) {
-        taskMap.remove(key);
-      } else {
-        taskMap[key] = task;
-      }
-    } else {
-      taskMap[key] = task;
-    }
+  // key: (路径, 是否同步模式类)；value: 最后一次出现的下标。
+  final lastIndexByKey = <(String, bool), int>{};
+  for (var index = 0; index < tasks.length; index++) {
+    final task = tasks[index];
+    final key = (task.path, task.type == FileTaskType.changeSyncMode);
+    lastIndexByKey[key] = index;
   }
 
-  return taskMap.values.toList();
+  final keptIndexes = lastIndexByKey.values.toList()..sort();
+  return [for (final index in keptIndexes) tasks[index]];
 }

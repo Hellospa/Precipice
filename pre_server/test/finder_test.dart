@@ -134,4 +134,54 @@ void main() {
     expect(response.statusCode, HttpStatus.ok);
     expect(syncManager.getSyncMode('b.jar'), SyncMode.ignore);
   });
+
+  test('update delete 只删指定文件', () {
+    final response = route.update(
+      [FileTask('mods/a.jar', FileTaskType.delete, Uint8List(0))],
+      context(),
+    );
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNull);
+    expect(indexer.getBlobHash('v1', 'mods/sub/b.jar'), 'hash-b');
+    expect(indexer.getBlobHash('v1', 'config/c.toml'), 'hash-c');
+  });
+
+  test('update delete 目录时连整棵子树一起删', () {
+    final response = route.update(
+      [FileTask('mods', FileTaskType.delete, Uint8List(0))],
+      context(),
+    );
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNull);
+    expect(indexer.getBlobHash('v1', 'mods/sub/b.jar'), isNull);
+    expect(indexer.getBlobHash('v1', 'config/c.toml'), 'hash-c');
+  });
+
+  test('update delete 目录不会误删同前缀的兄弟目录', () {
+    indexer.addFile('v1', 'modsx/d.jar', 'hash-d');
+
+    route.update(
+      [FileTask('mods', FileTaskType.delete, Uint8List(0))],
+      context(),
+    );
+
+    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNull);
+    expect(indexer.getBlobHash('v1', 'modsx/d.jar'), 'hash-d');
+  });
+
+  test('update delete 目录时下划线按字面量匹配', () {
+    indexer
+      ..addFile('v1', 'mo_s/x.jar', 'hash-x')
+      ..addFile('v1', 'moXs/y.jar', 'hash-y');
+
+    route.update(
+      [FileTask('mo_s', FileTaskType.delete, Uint8List(0))],
+      context(),
+    );
+
+    expect(indexer.getBlobHash('v1', 'mo_s/x.jar'), isNull);
+    expect(indexer.getBlobHash('v1', 'moXs/y.jar'), 'hash-y');
+  });
 }

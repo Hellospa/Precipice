@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 import 'package:share/version_data.dart';
@@ -198,6 +200,9 @@ class VersionView extends StatefulWidget {
 }
 
 class _VersionViewState extends State<VersionView> {
+  /// 节点外环与内部实心圆之间的间隙（逻辑像素）。
+  static const double _ringGap = 1;
+
   static const List<Color> _palette = [
     PColors.roseRed,
     PColors.lightOrange,
@@ -207,6 +212,7 @@ class _VersionViewState extends State<VersionView> {
     PColors.lightBlue,
     PColors.lavender,
     PColors.brezze,
+
     PColors.darkTextColor,
   ];
 
@@ -242,27 +248,41 @@ class _VersionViewState extends State<VersionView> {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      child: SingleChildScrollView(
-        child: SizedBox(
-          width: _layout.width,
-          height: _layout.height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Positioned.fill(
-                child: CustomPaint(painter: _DotGridPainter()),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // 画布至少铺满可视区域,版本少的时候点阵不会只占上面一小块;
+          // 版本多、内容高于可视区域时按内容高度滚动。
+          final canvasWidth = math.max(
+            _layout.width,
+            constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0,
+          );
+          final canvasHeight = math.max(
+            _layout.height,
+            constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0,
+          );
+          return SingleChildScrollView(
+            child: SizedBox(
+              width: canvasWidth,
+              height: canvasHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Positioned.fill(
+                    child: CustomPaint(painter: _DotGridPainter()),
+                  ),
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _TreePainter(layout: _layout, palette: _palette),
+                    ),
+                  ),
+                  for (final node in _layout.nodes) _buildNode(node),
+                  if (_hoveredNode != null)
+                    _buildTooltip(_hoveredNode!, canvasWidth),
+                ],
               ),
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _TreePainter(layout: _layout, palette: _palette),
-                ),
-              ),
-              for (final node in _layout.nodes) _buildNode(node),
-              if (_hoveredNode != null)
-                _buildTooltip(_hoveredNode!, _layout.width),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -273,6 +293,8 @@ class _VersionViewState extends State<VersionView> {
     final isHovered =
         _hovered && _hoveredNode?.data.version == node.data.version;
     final isSelected = widget.selectedVersion == node.data.version;
+    final ringWidth = isSelected ? 2.0 : 1.0;
+    final ringColor = color;
     return Positioned(
       left: node.center.dx - radius,
       top: node.center.dy - radius,
@@ -291,17 +313,19 @@ class _VersionViewState extends State<VersionView> {
         },
         child: GestureDetector(
           onTap: () => widget.onSelect?.call(node.data.version),
+          // 同心圆:外层描边圆环 + 内层实心圆,中间留出 [_ringGap] 的间隙。
+          // 外层底色用白色盖住分支线与阴影,保证间隙干净。
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             width: radius * 2,
             height: radius * 2,
+            // Container 给子节点预留的边距已经包含 border 宽度,
+            // 所以这里再留 _ringGap 就是实际的环-圆间隙。
+            padding: const EdgeInsets.all(_ringGap),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color,
-              border: Border.all(
-                color: isSelected ? PColors.darkTextColor : Colors.white,
-                width: isSelected ? 3 : 2,
-              ),
+              color: Colors.white,
+              border: Border.all(color: ringColor, width: ringWidth),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(
@@ -311,6 +335,10 @@ class _VersionViewState extends State<VersionView> {
                   offset: const Offset(0, 1),
                 ),
               ],
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
             ),
           ),
         ),

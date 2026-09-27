@@ -136,6 +136,31 @@ class IndexerDatabase {
     );
   }
 
+  /// 删除 [version] 中位于 [dirPath] 目录下的全部文件（含更深层的子目录）。
+  ///
+  /// 目录在索引里不单独存储（见 [listDirectory]），所以删除目录只能按路径
+  /// 前缀删；[dirPath] 为空表示清空整个版本。
+  void removeFilesUnder(String version, String dirPath) {
+    open();
+    if (dirPath.isEmpty) {
+      _database.execute('DELETE FROM files WHERE version = ?', [version]);
+      return;
+    }
+    _database.execute(
+      "DELETE FROM files WHERE version = ? AND path LIKE ? ESCAPE '\\'",
+      [version, '${_escapeLike(dirPath)}/%'],
+    );
+  }
+
+  /// 转义 LIKE 的通配符，让前缀按字面量比较
+  /// （`%`、`_` 在文件名里都是合法字符）。
+  static String _escapeLike(String value) {
+    return value
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+  }
+
   /// 查询 [version] 中 [path] 的 blob 哈希，不存在时返回 null。
   String? getBlobHash(String version, String path) {
     open();

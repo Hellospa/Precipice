@@ -26,6 +26,11 @@ class VersionPanel extends StatelessWidget {
           children: [
             Row(
               children: [
+                Image.asset(
+                  'assets/images/manager/version-view.png',
+                  width: 24,
+                  height: 24,
+                ),
                 Text(AppLocalizations.of(context).versionViewTitle),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),

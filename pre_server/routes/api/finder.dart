@@ -92,7 +92,9 @@ Response update(
         final hash = blob.storeFile(task.appendData);
         indexer.addFile(versionName, task.path, hash);
       case FileTaskType.delete:
+        // 目录在索引里不单独存条目，所以删目录要连它下面的整棵子树一起删。
         indexer.removeFile(versionName, task.path);
+        indexer.removeFilesUnder(versionName, task.path);
       case FileTaskType.rename:
         _rename(blob, indexer, versionName, task);
       case FileTaskType.changeSyncMode:

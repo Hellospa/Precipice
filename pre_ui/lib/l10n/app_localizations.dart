@@ -170,6 +170,12 @@ abstract class AppLocalizations {
   /// **'Version View'**
   String get versionViewTitle;
 
+  /// No description provided for @unknownVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'unknown version'**
+  String get unknownVersion;
+
   /// No description provided for @syncModeMust.
   ///
   /// In en, this message translates to:
@@ -217,6 +223,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Upload any file type here. More than 100MB files are not supported.'**
   String get dropOverlayHint;
+
+  /// No description provided for @tileMenuOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get tileMenuOpen;
+
+  /// No description provided for @tileMenuGoUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to parent'**
+  String get tileMenuGoUp;
+
+  /// No description provided for @tileMenuSyncMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync mode'**
+  String get tileMenuSyncMode;
+
+  /// No description provided for @tileMenuActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get tileMenuActions;
+
+  /// No description provided for @tileMenuCopyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get tileMenuCopyPath;
+
+  /// No description provided for @tileMenuCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied to clipboard'**
+  String get tileMenuCopied;
+
+  /// No description provided for @tileMenuDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get tileMenuDelete;
+
+  /// No description provided for @tileMenuDeleteFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete file'**
+  String get tileMenuDeleteFile;
+
+  /// No description provided for @tileMenuDeleteDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder'**
+  String get tileMenuDeleteDirectory;
+
+  /// No description provided for @tileMenuDeleteFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"? It only goes into the pending list; click Upload to apply.'**
+  String tileMenuDeleteFileHint(String name);
+
+  /// No description provided for @tileMenuDeleteDirectoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder \"{name}\"? Every file inside it is deleted too. It only goes into the pending list; click Upload to apply.'**
+  String tileMenuDeleteDirectoryHint(String name);
 
   /// No description provided for @errorNetwork.
   ///

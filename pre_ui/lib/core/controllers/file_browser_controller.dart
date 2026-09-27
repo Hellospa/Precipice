@@ -5,7 +5,6 @@ import 'package:pre_ui/core/api/file_repository.dart';
 import 'package:pre_ui/core/models/element_data.dart';
 import 'package:pre_ui/core/storage/manager_store.dart';
 import 'package:pre_ui/core/utils/virtual_path.dart';
-import 'package:pre_ui/utils/drag_service.dart';
 import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/undo_list.dart';
 import 'package:share/share.dart';
@@ -14,11 +13,16 @@ import 'package:flutter/foundation.dart';
 /// 文件浏览器状态与异步操作。
 ///
 /// 目录/搜索/undo 任务等状态全部收拢到这里，页面只负责渲染与转发事件。
+///
+/// 列表的单一数据源是「服务端列出的 [_baseline]」+「本地待上传的 [fileTasks]」，
+/// [_files] 永远是这两者算出来的投影。于是新增、删除、重命名、改同步模式都只要
+/// 往任务列表里追加一条再重建投影，撤销和重做不必各自手工修补 UI 状态。
+///
+/// 这里不碰拖拽、剪贴板之类的平台能力：由界面层把事件转成 [addFiles] 之类的调用，
+/// 从而这个类不依赖任何 Web 专有的库，可以脱离浏览器测试。
 class FileBrowserController extends ChangeNotifier {
   FileBrowserController({FileRepository? repository})
-    : _repository = repository ?? FileRepository() {
-    DragService.instance.dragging.addListener(_onDraggingChanged);
-  }
+    : _repository = repository ?? FileRepository();
 
   final FileRepository _repository;
 
@@ -26,7 +30,11 @@ class FileBrowserController extends ChangeNotifier {
   String _currentVersion = '';
   final UndoList<FileTask> fileTasks = UndoList<FileTask>();
 
-  final List<ElementData> _files = [];
+  /// 服务端列出的当前目录内容，是投影的基准。
+  List<ElementData> _baseline = [];
+
+  /// [_baseline] 应用待上传任务后的结果，也是界面展示的那一份。
+  List<ElementData> _files = [];
   List<ElementData> _uiFiles = [];
   bool _isSearchMode = false;
   String _searchQuery = '';
@@ -46,6 +54,91 @@ class FileBrowserController extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // 列表投影
+  // ---------------------------------------------------------------------------
+
+  /// 重建列表：把服务端结果和待上传任务合成界面要显示的那一份。
+  void _rebuild() {
+    _files = _project(_baseline, _localTasks());
+    _refreshUiFiles();
+    _notify();
+  }
+
+  /// 只取作用于当前目录**直接子项**的任务。
+  ///
+  /// 任务列表是跨目录累积的（一次上传全部提交），而列表只描述单个目录，所以投影
+  /// 前必须按目录过滤：否则在 A 目录的新增/删除会改到 B 目录里的同名文件。
+  List<FileTask> _localTasks() {
+    return [
+      for (final task in fileTasks.getHistory())
+        if (_isDirectChildOfCurrentDirectory(task.path)) task,
+    ];
+  }
+
+  bool _isDirectChildOfCurrentDirectory(String path) {
+    final directory = currentDirectory;
+    if (directory.isEmpty) {
+      return !path.contains('/');
+    }
+    final prefix = '$directory/';
+    if (!path.startsWith(prefix)) {
+      return false;
+    }
+    return !path.substring(prefix.length).contains('/');
+  }
+
+  /// 把 [tasks] 依次作用到 [baseline] 上，得到要显示的列表。
+  ///
+  /// 只处理列表层面看得见的东西：存在与否、名字、同步模式。文件内容留在任务里，
+  /// 不参与投影。
+  static List<ElementData> _project(
+    List<ElementData> baseline,
+    List<FileTask> tasks,
+  ) {
+    final result = List.of(baseline);
+    for (final task in tasks) {
+      final name = baseName(task.path);
+      switch (task.type) {
+        case FileTaskType.add:
+        case FileTaskType.modify:
+          // 拖拽进来的都是文件；同名文件只是换内容，不重复加一条。
+          if (!result.any((entry) => entry.fileName == name)) {
+            result.add(
+              ElementData(
+                fileName: name,
+                syncMode: SyncMode.must,
+                isDirectory: false,
+              ),
+            );
+          }
+        case FileTaskType.delete:
+          result.removeWhere((entry) => entry.fileName == name);
+        case FileTaskType.rename:
+          final newName = utf8.decode(task.appendData);
+          final renameIndex = result.indexWhere(
+            (entry) => entry.fileName == name,
+          );
+          if (renameIndex >= 0) {
+            result[renameIndex] = result[renameIndex].copyWith(fileName: newName);
+          }
+        case FileTaskType.changeSyncMode:
+          final mode = SyncMode.values.asNameMap()[utf8
+              .decode(task.appendData)
+              .trim()];
+          final modeIndex = result.indexWhere((entry) => entry.fileName == name);
+          if (mode != null && modeIndex >= 0) {
+            result[modeIndex] = result[modeIndex].copyWith(syncMode: mode);
+          }
+      }
+    }
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 目录 / 版本
+  // ---------------------------------------------------------------------------
+
   /// 刷新当前目录。返回的 Future 完成时间即请求完成时间，
   /// 供按钮做 loading 态；调用方不需要时可以忽略返回值。
   Future<void> reload() async {
@@ -60,10 +153,8 @@ class FileBrowserController extends ChangeNotifier {
       if (_disposed || seq != _requestSeq) {
         return;
       }
-      _files
-        ..clear()
-        ..addAll(loaded);
-      _refreshUiFiles();
+      _baseline = loaded;
+      _rebuild();
     } on ApiException catch (error) {
       if (_disposed || seq != _requestSeq) {
         return;
@@ -137,6 +228,10 @@ class FileBrowserController extends ChangeNotifier {
     _notify();
   }
 
+  // ---------------------------------------------------------------------------
+  // 待上传任务
+  // ---------------------------------------------------------------------------
+
   void changeSyncMode(String fileName, SyncMode syncMode) {
     fileTasks.add(
       FileTask(
@@ -145,25 +240,33 @@ class FileBrowserController extends ChangeNotifier {
         Uint8List.fromList(utf8.encode(syncMode.name)),
       ),
     );
-    fileTasks.cover();
-    final index = _files.indexWhere((file) => file.fileName == fileName);
-    if (index >= 0) {
-      _files[index] = _files[index].copyWith(syncMode: syncMode);
-    }
-    _refreshUiFiles();
-    _notify();
+    _rebuild();
   }
 
+  /// 把当前目录下的 [name]（文件或目录）加入删除队列。
+  ///
+  /// 目录不需要客户端展开成逐文件删除：服务端会按路径前缀连整棵子树一起删。
+  void deleteEntry(String name) {
+    fileTasks.add(
+      FileTask(
+        joinPath(currentDirectory, name),
+        FileTaskType.delete,
+        Uint8List(0),
+      ),
+    );
+    _rebuild();
+  }
+
+  /// 撤销最后一步操作。
+  ///
+  /// 只移动任务游标再重建投影，所以对每种任务类型都成立。若被撤销的任务属于别的
+  /// 目录，当前目录的列表不会变化——这正是想要的：不会误删当前目录里的同名文件。
   void undo() {
-    if (fileTasks.currentIndex <= 0) {
+    if (fileTasks.currentIndex < 0) {
       return;
     }
     fileTasks.undo();
-    if (_files.isNotEmpty) {
-      _files.removeLast();
-    }
-    _refreshUiFiles();
-    _notify();
+    _rebuild();
   }
 
   void redo() {
@@ -171,19 +274,7 @@ class FileBrowserController extends ChangeNotifier {
       return;
     }
     fileTasks.redo();
-    final redoTask = fileTasks.getNow();
-    if (redoTask == null) {
-      return;
-    }
-    _files.add(
-      ElementData(
-        fileName: baseName(redoTask.path),
-        syncMode: SyncMode.must,
-        isDirectory: false,
-      ),
-    );
-    _refreshUiFiles();
-    _notify();
+    _rebuild();
   }
 
   /// 上传当前所有 pending 任务；失败时抛异常让按钮显示失败态。
@@ -195,8 +286,12 @@ class FileBrowserController extends ChangeNotifier {
       MsgStackData().pushError(error);
       rethrow;
     }
+    // 上传成功后当前投影就是新的基准，清空任务队列；再向服务端确认一次，
+    // 让顺序之类的细节以服务端为准。
+    _baseline = List.of(_files);
     fileTasks.clearFrom(0);
-    _notify();
+    _rebuild();
+    await reload();
   }
 
   void _refreshUiFiles() {
@@ -210,33 +305,18 @@ class FileBrowserController extends ChangeNotifier {
     }
   }
 
-  void _onDraggingChanged() {
-    final dropped = DragService.instance.dragging.value;
-    if (dropped.data.isEmpty) {
-      return;
-    }
-    if (fileTasks.currentIndex < fileTasks.items.length - 1) {
-      fileTasks.cover();
-    }
-    for (final (name, bytes) in dropped.data) {
+  /// 把一批文件（拖拽进来的）加入当前目录的新增队列。
+  void addFiles(List<(String, Uint8List)> files) {
+    for (final (name, bytes) in files) {
       final path = joinPath(currentDirectory, name);
       fileTasks.add(FileTask(path, FileTaskType.add, bytes));
-      _files.add(
-        ElementData(
-          fileName: name,
-          syncMode: SyncMode.must,
-          isDirectory: false,
-        ),
-      );
     }
-    _refreshUiFiles();
-    _notify();
+    _rebuild();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    DragService.instance.dragging.removeListener(_onDraggingChanged);
     super.dispose();
   }
 }

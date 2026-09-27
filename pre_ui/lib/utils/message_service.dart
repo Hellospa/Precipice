@@ -202,9 +202,10 @@ class _MessageStackState extends State<MessageStack> {
         alignment: Alignment.topRight,
         child: SizedBox(
           width: 300,
-          height: 1000,
           child: AnimatedList(
             key: _listKey,
+            // 高度收缩到实际消息高度:空列表不占位,避免遮挡下方组件的鼠标事件。
+            shrinkWrap: true,
             initialItemCount: MsgStackData().messages.length,
             itemBuilder: (context, index, animation) {
               return _buildMessageWidget(
@@ -269,7 +270,7 @@ class _MessageStackState extends State<MessageStack> {
                   ),
                 ),
                 Spacer(),
-                PreicpreIconButton(
+                PrecipiceIconButton(
                   child: Icon(Icons.close),
                   onPressed: () {
                     MsgStackData().remove(message.id);

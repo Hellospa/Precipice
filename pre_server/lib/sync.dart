@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -104,15 +105,18 @@ bool _sameFileMap(Map<String, String> a, Map<String, String> b) {
 void _recordVersion(
   IndexerDatabase indexer,
   String version,
-  String minecraftDir,
-) {
+  String minecraftDir, {
+  String? description,
+  DateTime? timestamp,
+  bool updateVersionFile = true,
+}) {
   final existingIndex = indexer.versionData.indexWhere(
     (v) => v.version == version,
   );
   if (existingIndex >= 0) {
     indexer.versionData[existingIndex]
-      ..description = 'Synced from $minecraftDir'
-      ..timestamp = DateTime.now();
+      ..description = description ?? 'Synced from $minecraftDir'
+      ..timestamp = timestamp ?? DateTime.now();
     return;
   }
 
@@ -122,11 +126,17 @@ void _recordVersion(
   indexer.versionData.add(
     VersionData(
       version: version,
-      description: 'Synced from $minecraftDir',
-      timestamp: DateTime.now(),
+      description: description ?? 'Synced from $minecraftDir',
+      timestamp:  timestamp ?? DateTime.now(),
       childVersion: [],
     ),
   );
+
+  if (updateVersionFile) {
+    File('base/indexer/versions.json').writeAsStringSync(
+      jsonEncode(indexer.versionData),
+    );
+  }
 }
 
 /// 把 [version] 快照中的文件从 blob 存储恢复到 Minecraft 目录。

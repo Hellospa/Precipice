@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
+import 'package:pre_ui/core/models/element_data.dart';
+import 'package:pre_ui/core/utils/virtual_path.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/manager/file.dart';
+import 'package:pre_ui/manager/tile_context_menu.dart';
+import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/standrand_widgets.dart';
+import 'package:share/share.dart';
 
 class FileManager extends StatefulWidget {
   const FileManager({super.key, required this.controller});
@@ -17,12 +23,24 @@ class FileManager extends StatefulWidget {
 class _FileManagerState extends State<FileManager> {
   final TextEditingController directoryController = TextEditingController();
 
+  /// 目录模式 / 搜索模式各自的输入内容，互不覆盖。
+  String _directoryText = '';
+  String _searchText = '';
+
+  /// 上一次看到的浏览器状态，用来识别「
+  /// 目录变了」和「模式变了」。
+  String? _lastDirectory;
+  bool _lastSearchMode = false;
+
   FileBrowserController get _browser => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    directoryController.text = _browser.currentDirectory;
+    _lastDirectory = _browser.currentDirectory;
+    _lastSearchMode = _browser.isSearchMode;
+    _directoryText = _browser.currentDirectory;
+    directoryController.text = _directoryText;
     _browser.addListener(_onBrowserChanged);
   }
 
@@ -37,11 +55,191 @@ class _FileManagerState extends State<FileManager> {
     if (!mounted) {
       return;
     }
-    if (directoryController.text != _browser.currentDirectory) {
-      directoryController.text = _browser.currentDirectory;
+    final directory = _browser.currentDirectory;
+    final searchMode = _browser.isSearchMode;
+
+    // 只有目录真的变了（点文件夹 / 返回上级 / 跳转）才更新输入框，
+    // 其它通知（加载状态、上传、拖拽等）不再覆盖用户输入的内容。
+    if (directory != _lastDirectory) {
+      _lastDirectory = directory;
+      _directoryText = directory;
+      if (!searchMode) {
+        _setFieldText(directory);
+      }
     }
+
+    // 切换模式时换成该模式缓存的内容：搜索词不会被目录覆盖，反之亦然。
+    if (searchMode != _lastSearchMode) {
+      _lastSearchMode = searchMode;
+      _setFieldText(searchMode ? _searchText : _directoryText);
+      if (searchMode) {
+        // 恢复到搜索模式时，列表也跟着缓存的搜索词走，避免输入框与列表不一致。
+        _browser.search(_searchText);
+      }
+    }
+
     setState(() {});
   }
+
+  /// 写入输入框，并把光标放到末尾。
+  void _setFieldText(String text) {
+    if (directoryController.text == text) {
+      return;
+    }
+    directoryController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  void _rememberFieldText(String value) {
+    if (_browser.isSearchMode) {
+      _searchText = value;
+    } else {
+      _directoryText = value;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 右键菜单
+  // ---------------------------------------------------------------------------
+
+  /// 文件 tile 的菜单：切换同步模式 + 复制路径 + 删除。
+  List<TileMenuItem> _fileMenuItems(ElementData file) {
+    final l10n = AppLocalizations.of(context);
+    final path = joinPath(_browser.currentDirectory, file.fileName);
+    return [
+      TileMenuItem.header(l10n.tileMenuSyncMode),
+      for (final mode in SyncMode.values)
+        TileMenuItem.action(
+          syncModeLabel(l10n, mode),
+          leading: _syncModeDot(mode),
+          trailing: file.syncMode == mode ? _checkMark : null,
+          onSelected: () => _browser.changeSyncMode(file.fileName, mode),
+        ),
+      const TileMenuItem.divider(),
+      TileMenuItem.header(l10n.tileMenuActions),
+      TileMenuItem.action(
+        l10n.tileMenuCopyPath,
+        leading: _menuIcon(Icons.copy_rounded),
+        onSelected: () => _copyPath(path),
+      ),
+      _deleteMenuItem(file.fileName, isDirectory: false),
+    ];
+  }
+
+  /// 目录 tile 的菜单：进入目录（`..` 为返回上级）+ 复制路径 + 删除。
+  ///
+  /// `..` 不是真实条目，没有可删的东西，所以不给删除项。
+  List<TileMenuItem> _directoryMenuItems(String name, {bool isParent = false}) {
+    final l10n = AppLocalizations.of(context);
+    final path = isParent
+        ? parentPath(_browser.currentDirectory)
+        : joinPath(_browser.currentDirectory, name);
+    return [
+      TileMenuItem.action(
+        isParent ? l10n.tileMenuGoUp : l10n.tileMenuOpen,
+        leading: _menuIcon(Icons.folder_open_rounded),
+        onSelected: isParent
+            ? _browser.goUp
+            : () => _browser.openDirectory(name),
+      ),
+      TileMenuItem.action(
+        l10n.tileMenuCopyPath,
+        leading: _menuIcon(Icons.copy_rounded),
+        onSelected: () => _copyPath(path),
+      ),
+      if (!isParent) ...[
+        const TileMenuItem.divider(),
+        _deleteMenuItem(name, isDirectory: true),
+      ],
+    ];
+  }
+
+  TileMenuItem _deleteMenuItem(String name, {required bool isDirectory}) {
+    return TileMenuItem.action(
+      AppLocalizations.of(context).tileMenuDelete,
+      leading: _menuIcon(Icons.delete_outline_rounded, color: PColors.roseRed),
+      onSelected: () => _confirmDelete(name, isDirectory: isDirectory),
+    );
+  }
+
+  /// 删除是不可逆的界面操作，先确认再入队。
+  ///
+  /// 入队后只是本地列表变化，点「上传」才会提交到服务端，所以文案里要说清楚。
+  Future<void> _confirmDelete(String name, {required bool isDirectory}) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        title: Text(
+          isDirectory ? l10n.tileMenuDeleteDirectory : l10n.tileMenuDeleteFile,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: PColors.darkTextColor,
+          ),
+        ),
+        content: Text(
+          isDirectory
+              ? l10n.tileMenuDeleteDirectoryHint(name)
+              : l10n.tileMenuDeleteFileHint(name),
+          style: const TextStyle(fontSize: 12, color: PColors.darkTextColor),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              l10n.tileMenuDelete,
+              style: const TextStyle(color: PColors.roseRed),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+    _browser.deleteEntry(name);
+  }
+
+  /// 复制虚拟路径到剪贴板，并给一个轻提示。
+  Future<void> _copyPath(String path) async {
+    final l10n = AppLocalizations.of(context);
+    await Clipboard.setData(ClipboardData(text: path));
+    if (!mounted) {
+      return;
+    }
+    MsgStackData().push(MessageType.info, l10n.tileMenuCopied);
+  }
+
+  Widget _syncModeDot(SyncMode mode) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: syncModeDotColor(mode),
+      ),
+    );
+  }
+
+  Widget _menuIcon(IconData icon, {Color color = PColors.primaryColor}) {
+    return Icon(icon, size: 14, color: color);
+  }
+
+  static const Widget _checkMark = Icon(
+    Icons.check,
+    size: 16,
+    color: PColors.primaryColor,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +256,15 @@ class _FileManagerState extends State<FileManager> {
           spacing: 8,
           children: [
             _showTopToolbar(context),
-            DirectoryTile(directoryName: '..', onTap: _browser.goUp),
+            DirectoryTile(
+              directoryName: '..',
+              onTap: _browser.goUp,
+              onSecondaryTap: (position) => showTileContextMenu(
+                context,
+                position,
+                _directoryMenuItems('..', isParent: true),
+              ),
+            ),
             Expanded(
               child: RepaintBoundary(
                 child: ListView.builder(
@@ -74,12 +280,22 @@ class _FileManagerState extends State<FileManager> {
                               onTap: () {
                                 _browser.openDirectory(file.fileName);
                               },
+                              onSecondaryTap: (position) => showTileContextMenu(
+                                context,
+                                position,
+                                _directoryMenuItems(file.fileName),
+                              ),
                             )
                           : FileTile(
                               fileName: file.fileName,
                               syncMode: file.syncMode,
                               parentDir: _browser.currentDirectory,
                               onSyncModeChanged: _browser.changeSyncMode,
+                              onSecondaryTap: (position) => showTileContextMenu(
+                                context,
+                                position,
+                                _fileMenuItems(file),
+                              ),
                             ),
                     );
                   },
@@ -157,17 +373,34 @@ class _FileManagerState extends State<FileManager> {
                     color: Color.fromARGB(200, 96, 125, 139),
                   ),
                 ),
-                Text(
-                  _browser.currentVersion.isEmpty
-                      ? 'unknown version'
+                Tooltip(
+                  waitDuration: const Duration(milliseconds: 500),
+                  verticalOffset: -10,
+                  message: _browser.currentVersion.isEmpty
+                      ? l10n.unknownVersion
                       : _browser.currentVersion,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.white70,
+                  ),
+                  textStyle: const TextStyle(
                     fontSize: 10,
-                    height: 1.0,
-                    fontWeight: FontWeight.normal,
+                    fontWeight: FontWeight.w700,
                     color: Color.fromARGB(197, 147, 163, 170),
+                    fontFamily: 'FiraCode-Regular',
+                  ),
+                  child: Text(
+                    _browser.currentVersion.isEmpty
+                        ? l10n.unknownVersion
+                        : _browser.currentVersion,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      height: 1.0,
+                      fontWeight: FontWeight.normal,
+                      color: Color.fromARGB(197, 147, 163, 170),
+                    ),
                   ),
                 ),
               ],
@@ -185,6 +418,10 @@ class _FileManagerState extends State<FileManager> {
                     padding: const EdgeInsets.all(4),
                     child: TextField(
                       controller: directoryController,
+                      onChanged: _rememberFieldText,
+                      style: const TextStyle(
+                        color: Color.fromARGB(197, 38, 40, 41),
+                      ),
                       decoration: InputDecoration(
                         focusColor: Colors.blueGrey,
                         hintText: fieldHint,
@@ -242,7 +479,7 @@ class _FileManagerState extends State<FileManager> {
               ),
             ),
           ),
-          PreicpreIconButton(
+          PrecipiceIconButton(
             onPressed: _browser.undo,
             child: Image.asset(
               'assets/images/manager/undo.png',
@@ -250,7 +487,7 @@ class _FileManagerState extends State<FileManager> {
               height: 30,
             ),
           ),
-          PreicpreIconButton(
+          PrecipiceIconButton(
             onPressed: _browser.redo,
             child: Image.asset(
               'assets/images/manager/redo.png',

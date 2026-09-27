@@ -26,7 +26,17 @@ class _ManagerState extends State<Manager> {
     _fileBrowser = FileBrowserController();
     _versionController = VersionController();
     _versionController.addListener(_onVersionSelectionChanged);
+    DragService.instance.dragging.addListener(_onFilesDropped);
     _bootstrap();
+  }
+
+  /// 拖拽是平台能力，由界面层接线：把拖进来的文件交给文件浏览器排队。
+  void _onFilesDropped() {
+    final dropped = DragService.instance.dragging.value;
+    if (dropped.data.isEmpty) {
+      return;
+    }
+    _fileBrowser.addFiles(dropped.data);
   }
 
   /// 启动时机：先读本地缓存的版本 id。
@@ -73,6 +83,7 @@ class _ManagerState extends State<Manager> {
   @override
   void dispose() {
     _versionController.removeListener(_onVersionSelectionChanged);
+    DragService.instance.dragging.removeListener(_onFilesDropped);
     _versionController.dispose();
     _fileBrowser.dispose();
     super.dispose();

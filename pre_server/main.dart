@@ -23,25 +23,26 @@ bool _shuttingDown = false;
 
 Future<void> init(InternetAddress address, int port) async {
   IndexerDatabase indexer;
+  final blobStore = BlobStore('base');
+  final config = loadConfig();
   if (!checkBaseInitialized()) {
-    indexer = IndexerDatabase('base')
-      ..init()
-      ..currentVersion = 'default';
+    indexer = IndexerDatabase('base')..init();
+    final date = DateTime.now();
+    await copyFrom(
+      store: blobStore,
+      indexer: indexer,
+      config: config,
+      version: 'copy-${date.toIso8601String()}',
+    );
+    indexer.currentVersion = 'copy-${date.toIso8601String()}';
   } else {
     indexer = IndexerDatabase('base')..open();
   }
   globalContext
-    ..config = loadConfig()
+    ..config = config
     ..addData('syncManager', SyncModeManager())
-    ..addData('blob', BlobStore('base'))
+    ..addData('blob', blobStore)
     ..addData('indexer', indexer);
-  final date = DateTime.now();
-  await copyFrom(
-    store: globalContext.data['blob'] as BlobStore,
-    indexer: indexer,
-    config: globalContext.config,
-    version: 'copy-${date.toIso8601String()}',
-  );
   serverLogger.log('server initialized on port $port');
   _watchSignals();
   await _startControlChannel();

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 
 /// 规范化按钮样式
-class PreicpreIconButton extends StatefulWidget {
+class PrecipiceIconButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
   final double width;
   final double height;
 
-  const PreicpreIconButton({
+  const PrecipiceIconButton({
     super.key,
     required this.child,
     this.onPressed,
@@ -17,10 +17,10 @@ class PreicpreIconButton extends StatefulWidget {
   });
 
   @override
-  _PreicpreIconButtonState createState() => _PreicpreIconButtonState();
+  _PrecipiceIconButtonState createState() => _PrecipiceIconButtonState();
 }
 
-class _PreicpreIconButtonState extends State<PreicpreIconButton>
+class _PrecipiceIconButtonState extends State<PrecipiceIconButton>
     with SingleTickerProviderStateMixin {
   bool isHovered = false;
   late final AnimationController _controller;
@@ -254,7 +254,7 @@ class _CicleLoadingButtonState extends State<CircleLoadingButton>
     return AnimatedBuilder(
       animation: _scaleAnimation,
       builder: (context, child) {
-        return PreicpreIconButton(
+        return PrecipiceIconButton(
           onPressed: _handlePressed,
           child: ScaleTransition(
             scale: _scaleAnimation,

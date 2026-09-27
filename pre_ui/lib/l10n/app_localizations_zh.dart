@@ -45,6 +45,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get versionViewTitle => '版本视图';
 
   @override
+  String get unknownVersion => '未知版本';
+
+  @override
   String get syncModeMust => '必须';
 
   @override
@@ -67,6 +70,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dropOverlayHint => '支持任意文件类型，超过 100MB 的文件暂不支持。';
+
+  @override
+  String get tileMenuOpen => '打开';
+
+  @override
+  String get tileMenuGoUp => '返回上级';
+
+  @override
+  String get tileMenuSyncMode => '同步模式';
+
+  @override
+  String get tileMenuActions => '操作';
+
+  @override
+  String get tileMenuCopyPath => '复制路径';
+
+  @override
+  String get tileMenuCopied => '已复制路径到剪贴板';
+
+  @override
+  String get tileMenuDelete => '删除';
+
+  @override
+  String get tileMenuDeleteFile => '删除文件';
+
+  @override
+  String get tileMenuDeleteDirectory => '删除目录';
+
+  @override
+  String tileMenuDeleteFileHint(String name) {
+    return '确定删除「$name」吗？删除只会加入待上传列表，点「上传」后才会生效。';
+  }
+
+  @override
+  String tileMenuDeleteDirectoryHint(String name) {
+    return '确定删除目录「$name」吗？该目录下的所有文件都会一并删除。删除只会加入待上传列表，点「上传」后才会生效。';
+  }
 
   @override
   String errorNetwork(String serverUrl) {

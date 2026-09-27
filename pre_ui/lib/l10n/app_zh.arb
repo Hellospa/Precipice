@@ -14,6 +14,7 @@
   "managerHintDirectoryPath": "输入目录路径",
   "managerHintSearchFile": "在当前目录中搜索文件",
   "versionViewTitle": "版本视图",
+  "unknownVersion": "未知版本",
 
   "syncModeMust": "必须",
   "syncModeOptional": "可选",
@@ -24,6 +25,18 @@
 
   "dropOverlayTitle": "拖拽文件到此处",
   "dropOverlayHint": "支持任意文件类型，超过 100MB 的文件暂不支持。",
+
+  "tileMenuOpen": "打开",
+  "tileMenuGoUp": "返回上级",
+  "tileMenuSyncMode": "同步模式",
+  "tileMenuActions": "操作",
+  "tileMenuCopyPath": "复制路径",
+  "tileMenuCopied": "已复制路径到剪贴板",
+  "tileMenuDelete": "删除",
+  "tileMenuDeleteFile": "删除文件",
+  "tileMenuDeleteDirectory": "删除目录",
+  "tileMenuDeleteFileHint": "确定删除「{name}」吗？删除只会加入待上传列表，点「上传」后才会生效。",
+  "tileMenuDeleteDirectoryHint": "确定删除目录「{name}」吗？该目录下的所有文件都会一并删除。删除只会加入待上传列表，点「上传」后才会生效。",
 
   "errorNetwork": "无法连接“{serverUrl}”，请检查网络或服务器状态。",
   "errorTimeout": "连接“{serverUrl}”超时，请稍后重试。",
