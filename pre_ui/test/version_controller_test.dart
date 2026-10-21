@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pre_ui/core/api/version_repository.dart';
 import 'package:pre_ui/core/controllers/version_controller.dart';
-import 'package:share/version_data.dart';
+import 'package:share/share.dart';
 
 class _FakeVersionRepository extends VersionRepository {
   _FakeVersionRepository(this.result);
@@ -16,7 +16,7 @@ VersionData _version(String name, DateTime timestamp) {
   return VersionData(
     version: name,
     description: '',
-    childVersion: const [],
+    childVersions: const [],
     timestamp: timestamp,
   );
 }

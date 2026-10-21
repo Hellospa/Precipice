@@ -320,6 +320,7 @@ class _MessageStackState extends State<MessageStack> {
       ApiErrorCode.badRequest => l10n.errorBadRequest,
       ApiErrorCode.unauthorized => l10n.errorUnauthorized,
       ApiErrorCode.notFound => l10n.errorNotFound,
+      ApiErrorCode.alreadyAuthenticated => l10n.errorAlreadyAuthenticated,
       ApiErrorCode.server => l10n.errorServer,
       ApiErrorCode.unknown => l10n.errorUnknown,
     };

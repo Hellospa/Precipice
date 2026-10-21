@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:share/share.dart';
 
 import 'api_client.dart';
-import 'api_exception.dart';
 import '../models/element_data.dart';
 
 class FileRepository {
@@ -15,29 +12,26 @@ class FileRepository {
     required String path,
     String? version,
   }) async {
-    final response = await _client.post('api/finder', {
-      'path': path,
-      'command': 'list',
-      if (version != null && version.isNotEmpty) 'version': version,
+    final response = await _client.post(WireEndpoint.finder, {
+      WireKey.command: WireCommand.fileList,
+      WireKey.path: path,
+      if (version != null && version.isNotEmpty) WireKey.version: version,
     }, authorize: true);
-    if (!response.ok) {
-      throw ApiException.http(response.statusCode);
-    }
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return (data['elements'] as List<dynamic>)
-        .map((e) => ElementData.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    return [
+      for (final element in data[WireKey.elements] as List<dynamic>)
+        ElementData.fromJson(element as Map<String, dynamic>),
+    ];
   }
 
   Future<void> update(List<FileTask> tasks, {String? version}) async {
-    final response = await _client.post('api/finder', {
-      'command': 'update',
-      'tasks': tasksToBytes(tasks),
-      if (version != null && version.isNotEmpty) 'version': version,
+    final response = await _client.post(WireEndpoint.finder, {
+      WireKey.command: WireCommand.fileUpdate,
+      WireKey.tasks: tasksToBytes(tasks),
+      if (version != null && version.isNotEmpty) WireKey.version: version,
     }, authorize: true);
-    if (!response.ok) {
-      throw ApiException.http(response.statusCode);
-    }
+    // 只关心是否成功：失败时 unwrapEnvelope 会抛 ApiException。
+    response.unwrapEnvelope();
   }
 }

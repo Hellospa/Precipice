@@ -29,7 +29,7 @@ Widget _host(Widget child) {
 /// 只在弹出的菜单里找文案，避免和 tile 自身的同名文字（如同步模式标签）混淆。
 Finder _menuText(String label) {
   return find.descendant(
-    of: find.byType(PopupMenuItem<int>),
+    of: find.byType(TileContextMenu),
     matching: find.text(label),
   );
 }
@@ -64,8 +64,7 @@ void main() {
     await _secondaryTap(tester, find.byType(FileTile));
     await tester.pumpAndSettle();
 
-    // 一个分组标题 + 三个同步模式选项。
-    expect(find.byType(PopupMenuItem<int>), findsNWidgets(4));
+    expect(find.byType(TileContextMenu), findsOneWidget);
     expect(_menuText('同步模式'), findsOneWidget);
     expect(_menuText('必须'), findsOneWidget);
     expect(_menuText('可选'), findsOneWidget);
@@ -75,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(changed, SyncMode.ignore);
-    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byType(TileContextMenu), findsNothing);
     expect(find.text('忽略'), findsNothing);
   });
 
@@ -123,7 +122,7 @@ void main() {
     await _secondaryTap(tester, find.byType(DirectoryTile));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byType(TileContextMenu), findsNothing);
   });
 
   testWidgets('挂上右键手势后，左键点击目录仍然生效', (tester) async {
@@ -149,6 +148,121 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened, 1);
-    expect(find.byType(PopupMenuItem<int>), findsNothing);
+    expect(find.byType(TileContextMenu), findsNothing);
+  });
+
+  testWidgets('菜单入场动画：透明度 50%→100%，大小 90%→100%', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => DirectoryTile(
+            directoryName: 'mods',
+            onSecondaryTap: (position) => showTileContextMenu(
+              context,
+              position,
+              [TileMenuItem.action('打开', onSelected: () {})],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await _secondaryTap(tester, find.byType(DirectoryTile));
+    await tester.pump(); // 动画第 0 帧
+
+    final fade = tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.byType(TileContextMenu),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity;
+    final scale = tester
+        .widget<ScaleTransition>(
+          find
+              .ancestor(
+                of: find.byType(TileContextMenu),
+                matching: find.byType(ScaleTransition),
+              )
+              .first,
+        )
+        .scale;
+
+    expect(fade.value, closeTo(0.5, 0.001));
+    expect(scale.value, closeTo(0.9, 0.001));
+
+    await tester.pumpAndSettle();
+
+    expect(fade.value, closeTo(1.0, 0.001));
+    expect(scale.value, closeTo(1.0, 0.001));
+  });
+
+  testWidgets('菜单左上角落在鼠标位置上', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => DirectoryTile(
+            directoryName: 'mods',
+            onSecondaryTap: (position) => showTileContextMenu(
+              context,
+              position,
+              [TileMenuItem.action('打开', onSelected: () {})],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final pointer = tester.getCenter(find.byType(DirectoryTile));
+    await _secondaryTap(tester, find.byType(DirectoryTile));
+    await tester.pumpAndSettle();
+
+    final menuTopLeft = tester.getTopLeft(find.byType(TileContextMenu));
+    expect(menuTopLeft.dx, closeTo(pointer.dx, 1));
+    expect(menuTopLeft.dy, closeTo(pointer.dy, 1));
+  });
+
+  testWidgets('菜单贴近屏幕右下角时收回屏幕内', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: SizedBox(
+              width: 200,
+              child: Builder(
+                builder: (context) => DirectoryTile(
+                  directoryName: 'mods',
+                  onSecondaryTap: (position) =>
+                      showTileContextMenu(context, position, [
+                        for (var i = 0; i < 6; i++)
+                          TileMenuItem.action('项目 $i', onSelected: () {}),
+                      ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await _secondaryTap(tester, find.byType(DirectoryTile));
+    await tester.pumpAndSettle();
+
+    final menu = tester.getRect(find.byType(TileContextMenu));
+    expect(menu.left, greaterThanOrEqualTo(8));
+    expect(menu.top, greaterThanOrEqualTo(8));
+    expect(menu.right, lessThanOrEqualTo(800 - 8));
+    expect(menu.bottom, lessThanOrEqualTo(600 - 8));
   });
 }

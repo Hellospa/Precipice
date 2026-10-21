@@ -1,0 +1,148 @@
+/// 四端（pre_server / pre_ui / pcli / precipice-client）共用的通信参数。
+///
+/// 这是**手写**的常量文件，不是生成物：Dart 侧（服务端 + UI）直接用这些常量；
+/// Go 的 `pre_server/CLI/pcli.go` 与 Java 的 `LoadingSync.java` 各自把用到的那几个
+/// 字面量写在本地（数量很少），改协议时照着这张表一起改。
+///
+/// ## 约定
+///
+/// 鉴权：一个头、一种方案 —— `Authorization: Bearer <token>`。
+/// - admin：`POST /login` 用 `config.toml` 的 `password` 换来的 token，用于 `/api/*`；
+/// - download：`config.toml` 的 `downloadCode`，用于 `/download/*`。
+///
+/// 信封：
+/// ```jsonc
+/// {"ok": true,  "data": ...}
+/// {"ok": false, "error": {"code": "invalid_argument", "message": "..."}}
+/// ```
+/// 客户端一律按 `error.code` 判定，不要匹配 `message` 文案。
+///
+/// 请求体：`{"command": "<snake_case>", ...参数}`，参数平铺在顶层、`camelCase`。
+/// 单数 [WireKey.path] 是一个路径，复数 [WireKey.paths] 是路径数组。
+///
+/// ## 端点
+///
+/// | 端点 | command | 参数 | data |
+/// | --- | --- | --- | --- |
+/// | `POST /login` | `login` | `password` | `{token}` |
+/// | `POST /api/finder` | `list` | `version?` `path` | `{version, path, defaultSyncMode, elements[]}` |
+/// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}` |
+/// | `POST /api/version` | `list` | — | `{versions[]}` |
+/// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
+/// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
+/// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
+/// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
+library;
+
+/// 顶层标量与鉴权方案。
+abstract final class Wire {
+  /// 协议版本；不兼容改动时递增。
+  ///
+  /// v1：键名统一（`version` / `paths` / `name` / `childVersions` /
+  /// `downloadCode` …），响应信封化，鉴权头统一为 Bearer。
+  static const int protocolVersion = 1;
+
+  /// Dart Frog 后端默认端口（与 pcli 的 `--backend-port`、UI 的 baseUrl 一致）。
+  static const int defaultServerPort = 9000;
+
+  /// pcli 管理接口默认端口。
+  static const int defaultManagementPort = 8080;
+
+  /// 鉴权请求头名。
+  static const String authHeader = 'Authorization';
+
+  /// 鉴权方案名。
+  static const String authScheme = 'Bearer';
+
+  /// 直接拼进请求头的值前缀。
+  static const String bearerPrefix = 'Bearer ';
+}
+
+/// 接口路径。
+abstract final class WireEndpoint {
+  static const String login = '/login';
+  static const String api = '/api';
+  static const String finder = '/api/finder';
+  static const String version = '/api/version';
+  static const String download = '/download';
+  static const String downloadVersion = '/download/version';
+  static const String downloadList = '/download/list';
+  static const String downloadCompare = '/download/compare';
+  static const String health = '/health';
+  static const String shutdown = '/shutdown';
+}
+
+/// 请求/响应里的字段名。
+abstract final class WireKey {
+  static const String command = 'command';
+  static const String ok = 'ok';
+  static const String data = 'data';
+  static const String error = 'error';
+  static const String code = 'code';
+  static const String message = 'message';
+  static const String token = 'token';
+  static const String password = 'password';
+  static const String version = 'version';
+  static const String path = 'path';
+  static const String paths = 'paths';
+  static const String tasks = 'tasks';
+  static const String elements = 'elements';
+  static const String name = 'name';
+  static const String isDirectory = 'isDirectory';
+  static const String syncMode = 'syncMode';
+  static const String defaultSyncMode = 'defaultSyncMode';
+  static const String versions = 'versions';
+  static const String description = 'description';
+  static const String childVersions = 'childVersions';
+  static const String timestamp = 'timestamp';
+  static const String currentVersion = 'currentVersion';
+  static const String coveredDirs = 'coveredDirs';
+  static const String created = 'created';
+  static const String diff = 'diff';
+  static const String clientHashs = 'clientHashs';
+}
+
+/// POST 请求里的 `command` 取值。
+abstract final class WireCommand {
+  static const String login = 'login';
+  static const String fileList = 'list';
+  static const String fileUpdate = 'update';
+  static const String versionList = 'list';
+  static const String versionCopyToBase = 'copy_to_base';
+  static const String versionPushToMcServer = 'push_to_mc_server';
+  static const String downloadCurrentVersion = 'get_current_version';
+  static const String download = 'download';
+  static const String downloadGetCoveredDir = 'get_covered_dirs';
+  static const String downloadCompare = 'download_compare';
+}
+
+/// 错误响应里的 `error.code` 取值。
+abstract final class WireError {
+  static const String methodNotAllowed = 'method_not_allowed';
+  static const String invalidCommand = 'invalid_command';
+  static const String invalidArgument = 'invalid_argument';
+  static const String invalidCredentials = 'invalid_credentials';
+  static const String alreadyAuthenticated = 'already_authenticated';
+  static const String unauthorized = 'unauthorized';
+  static const String notFound = 'not_found';
+  static const String notConfigured = 'not_configured';
+  static const String tooManyFiles = 'too_many_files';
+  static const String blobMissing = 'blob_missing';
+  static const String internalError = 'internal_error';
+}
+
+/// 服务端 `resources/config.toml` 里的键名。
+abstract final class WireConfig {
+  static const String password = 'password';
+  static const String downloadCode = 'downloadCode';
+  static const String maxDownloadPackCount = 'maxDownloadPackCount';
+  static const String minecraftDir = 'minecraftDir';
+  static const String coveredDirs = 'coveredDirs';
+  static const String copyThreadCount = 'copyThreadCount';
+}
+
+/// pcli ↔ pre_server 控制通道的参数名。
+abstract final class WireControl {
+  static const String portEnv = 'PCLI_CONTROL_PORT';
+  static const String tokenEnv = 'PCLI_CONTROL_TOKEN';
+}

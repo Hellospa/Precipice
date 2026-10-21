@@ -135,6 +135,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUnauthorized => 'Unauthorized, please log in again.';
 
   @override
+  String get errorAlreadyAuthenticated => 'This session is already authenticated.';
+
+  @override
   String get errorUnknown =>
       'Network error, please try again later or contact the administrator.';
 }

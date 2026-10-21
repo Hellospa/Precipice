@@ -4,5 +4,5 @@ coveredDirs = [
     "mods",
 ] # These directories will be synced to Preicpre.
 copyThreadCount = 4 # The number of threads used for copying files. [Don't set this to a value higher than the number of CPU cores on your machine.]
-insideDownloadCode = "tUAkDTg0FSK0IAvVDZkgDc5ZK2DOcTpHM-rzOW7usRw" # The code used to download files inside the server. [ Change this code to a secure code. ]
+downloadCode = "tUAkDTg0FSK0IAvVDZkgDc5ZK2DOcTpHM-rzOW7usRw" # The code used to download files inside the server; sent as `Authorization: Bearer <code>`. [ Change this code to a secure code. ]
 maxDownloadPackCount = 50

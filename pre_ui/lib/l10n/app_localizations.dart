@@ -326,6 +326,12 @@ abstract class AppLocalizations {
   /// **'Unauthorized, please log in again.'**
   String get errorUnauthorized;
 
+  /// No description provided for @errorAlreadyAuthenticated.
+  ///
+  /// In en, this message translates to:
+  /// **'This session is already authenticated.'**
+  String get errorAlreadyAuthenticated;
+
   /// No description provided for @errorUnknown.
   ///
   /// In en, this message translates to:

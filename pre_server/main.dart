@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
@@ -28,13 +27,17 @@ Future<void> init(InternetAddress address, int port) async {
   if (!checkBaseInitialized()) {
     indexer = IndexerDatabase('base')..init();
     final date = DateTime.now();
+    final version = 'copy-${date.toIso8601String()}';
     await copyFrom(
       store: blobStore,
       indexer: indexer,
       config: config,
-      version: 'copy-${date.toIso8601String()}',
+      version: version,
     );
-    indexer.currentVersion = 'copy-${date.toIso8601String()}';
+    indexer
+      ..currentVersion = version
+      // copyFrom 内部写盘时 current 还没定，这里补一次，免得首次初始化留下空 current。
+      ..saveVersionData();
   } else {
     indexer = IndexerDatabase('base')..open();
   }
@@ -86,35 +89,36 @@ void _watchSignals() {
 }
 
 /// 启动 pcli 控制服务（进程间通信）。
-/// 端口和令牌由 pcli 通过环境变量传入：
+/// 端口和令牌由 pcli 通过环境变量传入（名字见 `WireControl`）：
 /// - PCLI_CONTROL_PORT   控制服务监听的回环端口（缺失则独立运行，不启动控制通道）
 /// - PCLI_CONTROL_TOKEN  关闭指令的认证令牌
-/// 接口：
+/// 接口（路径见 `WireEndpoint`）：
 /// - GET /health    探活
-/// - POST /shutdown 触发优雅关闭（需 x-pcli-token 请求头）
+/// - POST /shutdown 触发优雅关闭（需 `Authorization: Bearer <token>`）
 Future<void> _startControlChannel() async {
-  final portText = Platform.environment['PCLI_CONTROL_PORT'];
+  final portText = Platform.environment[WireControl.portEnv];
   if (portText == null || portText.isEmpty) return;
   final port = int.tryParse(portText);
   if (port == null) {
-    throw StateError('Invalid PCLI_CONTROL_PORT: $portText');
+    throw StateError('Invalid ${WireControl.portEnv}: $portText');
   }
-  _controlToken = Platform.environment['PCLI_CONTROL_TOKEN'] ?? '';
+  _controlToken = Platform.environment[WireControl.tokenEnv] ?? '';
   if (_controlToken.isEmpty) {
-    throw StateError('PCLI_CONTROL_TOKEN is required');
+    throw StateError('${WireControl.tokenEnv} is required');
   }
   _controlServer = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   _controlServer!.listen((request) async {
-    if (request.uri.path == '/health') {
+    if (request.uri.path == WireEndpoint.health) {
       request.response
         ..statusCode = HttpStatus.ok
         ..headers.contentType = ContentType.json
-        ..write('{"ok":true}');
+        ..write('{"${WireKey.ok}":true}');
       await request.response.close();
       return;
     }
-    if (request.uri.path == '/shutdown' && request.method == 'POST') {
-      if (request.headers.value('x-pcli-token') != _controlToken) {
+    if (request.uri.path == WireEndpoint.shutdown &&
+        request.method == 'POST') {
+      if (_bearerOf(request) != _controlToken) {
         request.response.statusCode = HttpStatus.forbidden;
         await request.response.close();
         return;
@@ -129,16 +133,31 @@ Future<void> _startControlChannel() async {
   });
 }
 
+/// 取 `Authorization: Bearer <token>` 里的 token（控制通道与业务接口同一个方案）。
+String? _bearerOf(HttpRequest request) {
+  final raw = request.headers.value(Wire.authHeader);
+  if (raw == null) {
+    return null;
+  }
+  final value = raw.trim();
+  final scheme = Wire.authScheme.toLowerCase();
+  if (!value.toLowerCase().startsWith(scheme)) {
+    return null;
+  }
+  final token = value.substring(scheme.length).trim();
+  return token.isEmpty ? null : token;
+}
+
 /// 关闭钩子：pcli 执行 exit（或 Ctrl+C）时，服务器会先运行这里的代码，
 /// 然后关闭 HTTP 服务并退出进程。需要收尾的逻辑写在这里。
 Future<void> onShutdown(ServerContext context) async {
   // 示例清理逻辑，按需修改/补充：
-  // 1. 关闭索引数据库。
+  // 1. 保存版本树记录并关闭索引数据库。
+  //    写盘形状交给 IndexerDatabase（读写的唯一实现），这里不再自己拼 JSON——
+  //    以前这里写裸数组，而加载端要求 {versions, current}，关服一次就把 current 弄丢。
   final indexer = context.data['indexer'] as IndexerDatabase?;
   if (indexer != null) {
-    await File(
-      'base/indexer/versions.json',
-    ).writeAsString(jsonEncode(indexer.versionData));
+    indexer.saveVersionData();
     indexer.close();
   }
 

@@ -32,22 +32,22 @@ class _FakeRepository extends FileRepository {
       final name = task.path.split('/').last;
       listing = [
         for (final entry in listing)
-          if (entry.fileName != name) entry,
+          if (entry.name != name) entry,
       ];
     }
   }
 }
 
 ElementData _file(String name, [SyncMode mode = SyncMode.must]) {
-  return ElementData(fileName: name, syncMode: mode, isDirectory: false);
+  return ElementData(name: name, syncMode: mode, isDirectory: false);
 }
 
 ElementData _dir(String name) {
-  return ElementData(fileName: name, syncMode: SyncMode.must, isDirectory: true);
+  return ElementData(name: name, syncMode: SyncMode.must, isDirectory: true);
 }
 
 List<String> _names(FileBrowserController controller) {
-  return [for (final entry in controller.uiFiles) entry.fileName];
+  return [for (final entry in controller.uiFiles) entry.name];
 }
 
 List<FileTaskType> _uploadedTypes(_FakeRepository repository) {

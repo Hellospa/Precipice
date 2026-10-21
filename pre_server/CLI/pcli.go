@@ -51,12 +51,42 @@ import (
 )
 
 const (
-	programName          = "pcli"
-	version              = "0.6.0"
-	defaultPort          = 8080
-	defaultBackendPort   = 9090
+	programName = "pcli"
+	version     = "0.7.0"
+
+	defaultPort          = WireDefaultManagementPort
+	defaultBackendPort   = WireDefaultServerPort
 	backendReadyTimeout  = 60 * time.Second
 	backendShutdownGrace = 10 * time.Second
+)
+
+// 通信参数：与 share/lib/wire.dart 是同一张表（那里是 Dart 侧的定义，
+// 这里是 Go 侧用到的那些）。改协议时两边一起改。
+const (
+	WireDefaultServerPort     = 9000
+	WireDefaultManagementPort = 8080
+
+	// 鉴权：`Authorization: Bearer <token>`，与服务端同一套方案。
+	WireAuthHeader   = "Authorization"
+	WireBearerPrefix = "Bearer "
+
+	// pcli → pre_server 控制通道。
+	WireControlPortEnv   = "PCLI_CONTROL_PORT"
+	WireControlTokenEnv  = "PCLI_CONTROL_TOKEN"
+	WireEndpointHealth   = "/health"
+	WireEndpointShutdown = "/shutdown"
+	WireEndpointRoutes   = "/routes"
+
+	// 统一信封的字段名。
+	WireKeyOk      = "ok"
+	WireKeyData    = "data"
+	WireKeyError   = "error"
+	WireKeyCode    = "code"
+	WireKeyMessage = "message"
+
+	// 统一信封的错误码。
+	WireErrorNotFound         = "not_found"
+	WireErrorMethodNotAllowed = "method_not_allowed"
 )
 
 // Route describes one API route.
@@ -571,7 +601,9 @@ func inferMethods(content string) []string {
 	}
 	// No explicit method checks: handlers reading a request body are POST,
 	// everything else responds to any method (Dart Frog default).
-	if strings.Contains(content, "request.body()") || strings.Contains(content, ".body()") {
+	// 业务接口统一用 WireRequest.read 解析 POST 体，所以也要认它。
+	if strings.Contains(content, "request.body()") ||
+		strings.Contains(content, "WireRequest.read(") {
 		return []string{"POST"}
 	}
 	return []string{"ANY"}
@@ -672,16 +704,13 @@ func (c *CLI) stopServer() error {
 
 func (a *app) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
-		writeJSON(w, http.StatusNotFound, map[string]any{
-			"error": "not found",
-			"hint":  "try GET /routes",
-		})
+		writeWireError(w, http.StatusNotFound, WireErrorNotFound,
+			"not found; try GET "+WireEndpointRoutes)
 		return
 	}
 	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{
-			"error": "method not allowed",
-		})
+		writeWireError(w, http.StatusMethodNotAllowed, WireErrorMethodNotAllowed,
+			"method not allowed")
 		return
 	}
 	var paths []string
@@ -692,24 +721,43 @@ func (a *app) handleRoot(w http.ResponseWriter, r *http.Request) {
 			paths = append(paths, rt.Path)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	writeWireOK(w, map[string]any{
 		"service":   a.service,
 		"endpoints": paths,
-		"routes":    "/routes",
+		"routes":    WireEndpointRoutes,
 	})
 }
 
 func (a *app) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{
-			"error": "method not allowed",
-		})
+		writeWireError(w, http.StatusMethodNotAllowed, WireErrorMethodNotAllowed,
+			"method not allowed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	writeWireOK(w, map[string]any{
 		"service": a.service,
 		"count":   len(a.routes),
 		"routes":  a.routes,
+	})
+}
+
+// writeWireOK 输出四端统一的成功信封：{"ok": true, "data": ...}。
+func writeWireOK(w http.ResponseWriter, data any) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		WireKeyOk:   true,
+		WireKeyData: data,
+	})
+}
+
+// writeWireError 输出四端统一的失败信封：
+// {"ok": false, "error": {"code": ..., "message": ...}}。
+func writeWireError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]any{
+		WireKeyOk: false,
+		WireKeyError: map[string]any{
+			WireKeyCode:    code,
+			WireKeyMessage: message,
+		},
 	})
 }
 
@@ -837,8 +885,8 @@ func (c *CLI) startBackend(opts runOptions) error {
 	appData := filepath.Join(os.TempDir(), "pcli-dart")
 	_ = os.MkdirAll(appData, 0o755)
 	cmd.Env = append(os.Environ(),
-		"PCLI_CONTROL_PORT="+strconv.Itoa(controlPort),
-		"PCLI_CONTROL_TOKEN="+token,
+		WireControlPortEnv+"="+strconv.Itoa(controlPort),
+		WireControlTokenEnv+"="+token,
 		fmt.Sprintf("PORT=%d", opts.backendPort),
 		"APPDATA="+appData,
 	)
@@ -881,7 +929,7 @@ func (c *CLI) startBackend(opts runOptions) error {
 
 // waitForBackend polls the backend control channel until /health answers.
 func waitForBackend(b *backend, timeout time.Duration) error {
-	healthURL := fmt.Sprintf("http://127.0.0.1:%d/health", b.controlPort)
+	healthURL := fmt.Sprintf("http://127.0.0.1:%d%s", b.controlPort, WireEndpointHealth)
 	client := &http.Client{Timeout: 2 * time.Second}
 	deadline := time.Now().Add(timeout)
 	for {
@@ -946,11 +994,11 @@ func (c *CLI) stopBackend(timeout time.Duration) error {
 	}
 
 	req, err := http.NewRequest(http.MethodPost,
-		fmt.Sprintf("http://127.0.0.1:%d/shutdown", b.controlPort), nil)
+		fmt.Sprintf("http://127.0.0.1:%d%s", b.controlPort, WireEndpointShutdown), nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("x-pcli-token", b.controlToken)
+	req.Header.Set(WireAuthHeader, WireBearerPrefix+b.controlToken)
 	client := &http.Client{Timeout: 5 * time.Second}
 	if resp, err := client.Do(req); err != nil {
 		fmt.Fprintln(os.Stderr, "warning: control request failed:", err)

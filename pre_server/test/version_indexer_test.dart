@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pre_server/version_indexer.dart';
+import 'package:share/share.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -156,6 +157,84 @@ void main() {
       db.addFile('v1', 'mods/a.jar', 'h1');
 
       expect(db.listDirectory('v1', 'config'), isEmpty);
+      db.close();
+    });
+  });
+
+  group('IndexerDatabase 版本树记录（versions.json）', () {
+    /// versions.json 必须落在索引自己的目录里，不能写死 `base/`。
+    File versionFile() => File('${tempDir.path}/indexer/versions.json');
+
+    test('saveVersionData 写 {versions, current}，重新打开后原样读回', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..versionData = [
+          VersionData(
+            version: 'v1',
+            description: 'first',
+            childVersions: ['v2'],
+            timestamp: DateTime(2026, 1, 1),
+          ),
+          VersionData(
+            version: 'v2',
+            description: 'second',
+            childVersions: [],
+            timestamp: DateTime(2026, 2, 1),
+          ),
+        ]
+        ..currentVersion = 'v2'
+        ..saveVersionData()
+        ..close();
+
+      expect(versionFile().existsSync(), isTrue);
+
+      final reopened = IndexerDatabase(tempDir.path)..open();
+      expect(reopened.currentVersion, 'v2');
+      expect(reopened.versionData.map((v) => v.version), ['v1', 'v2']);
+      expect(reopened.versionData.first.childVersions, ['v2']);
+      reopened.close();
+    });
+
+    test('老版本写下的裸数组也能读，current 退回时间最新的版本', () {
+      // 以前的关闭钩子直接把 versionData 当数组写盘，没有 current 字段。
+      versionFile()
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(
+          '[{"version":"old","description":"","childVersions":[],'
+          '"timestamp":"2026-01-01T00:00:00.000"},'
+          '{"version":"newer","description":"","childVersions":[],'
+          '"timestamp":"2026-03-01T00:00:00.000"}]',
+        );
+
+      final db = IndexerDatabase(tempDir.path)..open();
+      expect(db.versionData.map((v) => v.version), ['old', 'newer']);
+      expect(db.currentVersion, 'newer');
+      db.close();
+    });
+
+    test('current 为空时退回时间最新的版本，不会让客户端拿到空版本号', () {
+      versionFile()
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(
+          '{"versions":[{"version":"a","description":"","childVersions":[],'
+          '"timestamp":"2026-01-01T00:00:00.000"},'
+          '{"version":"b","description":"","childVersions":[],'
+          '"timestamp":"2026-05-01T00:00:00.000"}],"current":""}',
+        );
+
+      final db = IndexerDatabase(tempDir.path)..open();
+      expect(db.currentVersion, 'b');
+      db.close();
+    });
+
+    test('没有版本记录时 current 保持空串', () {
+      versionFile()
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('{"versions":[],"current":""}');
+
+      final db = IndexerDatabase(tempDir.path)..open();
+      expect(db.versionData, isEmpty);
+      expect(db.currentVersion, '');
       db.close();
     });
   });

@@ -103,30 +103,30 @@ class FileBrowserController extends ChangeNotifier {
         case FileTaskType.add:
         case FileTaskType.modify:
           // 拖拽进来的都是文件；同名文件只是换内容，不重复加一条。
-          if (!result.any((entry) => entry.fileName == name)) {
+          if (!result.any((entry) => entry.name == name)) {
             result.add(
               ElementData(
-                fileName: name,
+                name: name,
                 syncMode: SyncMode.must,
                 isDirectory: false,
               ),
             );
           }
         case FileTaskType.delete:
-          result.removeWhere((entry) => entry.fileName == name);
+          result.removeWhere((entry) => entry.name == name);
         case FileTaskType.rename:
           final newName = utf8.decode(task.appendData);
           final renameIndex = result.indexWhere(
-            (entry) => entry.fileName == name,
+            (entry) => entry.name == name,
           );
           if (renameIndex >= 0) {
-            result[renameIndex] = result[renameIndex].copyWith(fileName: newName);
+            result[renameIndex] = result[renameIndex].copyWith(name: newName);
           }
         case FileTaskType.changeSyncMode:
           final mode = SyncMode.values.asNameMap()[utf8
               .decode(task.appendData)
               .trim()];
-          final modeIndex = result.indexWhere((entry) => entry.fileName == name);
+          final modeIndex = result.indexWhere((entry) => entry.name == name);
           if (mode != null && modeIndex >= 0) {
             result[modeIndex] = result[modeIndex].copyWith(syncMode: mode);
           }
@@ -232,10 +232,10 @@ class FileBrowserController extends ChangeNotifier {
   // 待上传任务
   // ---------------------------------------------------------------------------
 
-  void changeSyncMode(String fileName, SyncMode syncMode) {
+  void changeSyncMode(String name, SyncMode syncMode) {
     fileTasks.add(
       FileTask(
-        joinPath(currentDirectory, fileName),
+        joinPath(currentDirectory, name),
         FileTaskType.changeSyncMode,
         Uint8List.fromList(utf8.encode(syncMode.name)),
       ),
@@ -298,7 +298,7 @@ class FileBrowserController extends ChangeNotifier {
     if (_isSearchMode && _searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
       _uiFiles = _files
-          .where((file) => file.fileName.toLowerCase().contains(query))
+          .where((file) => file.name.toLowerCase().contains(query))
           .toList();
     } else {
       _uiFiles = List.of(_files);

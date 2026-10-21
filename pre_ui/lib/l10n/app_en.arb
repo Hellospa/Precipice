@@ -72,5 +72,6 @@
   "errorServer": "Internal server error. Please try again later or contact the administrator.",
   "errorBadRequest": "Bad request, please check your request parameters. You can also contact the devs.",
   "errorUnauthorized": "Unauthorized, please log in again.",
+  "errorAlreadyAuthenticated": "This session is already authenticated.",
   "errorUnknown": "Network error, please try again later or contact the administrator."
 }

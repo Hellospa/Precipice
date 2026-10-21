@@ -2,7 +2,7 @@ import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/api/version_repository.dart';
 import 'package:pre_ui/core/storage/manager_store.dart';
 import 'package:pre_ui/utils/message_service.dart';
-import 'package:share/version_data.dart';
+import 'package:share/share.dart';
 import 'package:flutter/foundation.dart';
 
 /// 版本列表状态与刷新逻辑。

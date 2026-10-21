@@ -2,11 +2,16 @@ import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/server_logger.dart';
+import 'package:share/share.dart';
 
-const _corsHeaders = {
+/// 所有接口共用的 CORS 头。
+///
+/// 允许的头里必须带上鉴权头（`Authorization`），否则浏览器会拦掉
+/// pre_ui 的预检请求。
+final Map<String, Object> _corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Origin, Content-Type, authorization',
+  'Access-Control-Allow-Headers': 'Origin, Content-Type, ${Wire.authHeader}',
 };
 
 Handler middleware(Handler handler) {

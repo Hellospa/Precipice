@@ -1,89 +1,83 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
 
-Future<Response> onRequest(RequestContext context) async {
-  final contextBody =
-      jsonDecode(await context.request.body()) as Map<String, dynamic>;
-  final command = contextBody['command'] as String;
-  final version = contextBody['version'] as String?;
-  switch (command) {
-    case 'list':
-      return list(
-        contextBody['path'] as String? ?? '',
-        context,
-        version: version,
-      );
-    case 'update':
-      return update(
-        tasksFromBytes(_decodeTasks(contextBody['tasks'])),
-        context,
-        version: version,
-      );
+/// `POST /api/finder` —— 目录列举与任务上传。
+///
+/// 请求（两个命令共用 `command` / `version` 两个键，参数一律平铺）：
+///
+/// - 列举：`{"command": "list",   "version": "v1", "path": "mods"}`
+/// - 上传：`{"command": "update", "version": "v1", "tasks": [0, 1, ...]}`
+///
+/// 响应 `data`：
+///
+/// - 列举：`{"version": ..., "path": ..., "defaultSyncMode": "must",
+///   "elements": [{"name": ..., "isDirectory": ..., "syncMode": ...}]}`
+/// - 上传：`{"version": ...}`
+Future<Response> onRequest(RequestContext context) =>
+    handleWire(() => _handle(context));
+
+Future<Response> _handle(RequestContext context) async {
+  final request = await WireRequest.read(context);
+  switch (request.command) {
+    case WireCommand.fileList:
+      return _list(request);
+    case WireCommand.fileUpdate:
+      return _update(request);
     default:
-      return Response(
-        statusCode: HttpStatus.badRequest,
-        body: 'Invalid command',
-      );
+      throw WireException.invalidCommand('Unknown command: ${request.command}');
   }
 }
 
-/// 列出 [path] 目录下的直接子项。
-/// [path] 是版本内的虚拟路径（'' 或 '/' 为根），文件夹从索引路径推导。
-Response list(String path, RequestContext context, {String? version}) {
-  final serverContext = context.read<ServerContext>();
+/// 列出 [WireKey.path] 目录下的直接子项。
+/// 路径是版本内的虚拟路径（'' 或 '/' 为根），文件夹从索引路径推导。
+Response _list(WireRequest request) {
+  final serverContext = request.context.read<ServerContext>();
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
   final syncManager = serverContext.data['syncManager'] as SyncModeManager;
-  final versionName = _resolveVersion(indexer, version);
-  final dirPath = _normalizePath(path);
+  final versionName = resolveVersion(indexer, request.requestedVersion);
+  final dirPath = requireVirtualPath(
+    request.optionalString(WireKey.path) ?? '',
+  );
 
   final children = indexer.listDirectory(versionName, dirPath);
   if (children.isEmpty) {
-    return Response(
-      statusCode: HttpStatus.notFound,
-      body: 'Directory not found',
-    );
+    throw WireException.notFound('Directory not found: "$dirPath"');
   }
 
   final elements = [
     for (final (name, isDirectory) in children)
       {
-        'name': name,
-        'isDirectory': isDirectory,
-        'syncMode': isDirectory
+        WireKey.name: name,
+        WireKey.isDirectory: isDirectory,
+        WireKey.syncMode: isDirectory
             ? syncManager.defaultMode.name
             : syncManager.getSyncMode(name).name,
       },
   ];
 
-  return Response.json(
-    statusCode: HttpStatus.ok,
-    body: {
-      'version': versionName,
-      'path': dirPath,
-      'syncMode': syncManager.defaultMode.name,
-      'elements': elements,
-    },
-  );
+  return wireOk({
+    WireKey.version: versionName,
+    WireKey.path: dirPath,
+    WireKey.defaultSyncMode: syncManager.defaultMode.name,
+    WireKey.elements: elements,
+  });
 }
 
-/// 把 [tasks] 应用到 [version] 的快照（写 blob + 改索引），
-/// 不再触碰实体文件。
-Response update(
-  List<FileTask> tasks,
-  RequestContext context, {
-  String? version,
-}) {
-  final serverContext = context.read<ServerContext>();
+/// 把 [WireKey.tasks] 应用到 [WireKey.version] 的快照（写 blob + 改索引），
+/// 不触碰实体文件。
+Response _update(WireRequest request) {
+  final serverContext = request.context.read<ServerContext>();
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
   final blob = serverContext.data['blob'] as BlobStore;
   final syncManager = serverContext.data['syncManager'] as SyncModeManager;
-  final versionName = _resolveVersion(indexer, version);
+  final versionName = resolveVersion(indexer, request.requestedVersion);
+  final tasks = _decodeTasks(request.requiredBytes(WireKey.tasks));
 
   for (final task in tasks) {
     switch (task.type) {
@@ -101,16 +95,27 @@ Response update(
         final modeName = utf8.decode(task.appendData).trim();
         final mode = SyncMode.values.asNameMap()[modeName];
         if (mode == null) {
-          return Response(
-            statusCode: HttpStatus.badRequest,
-            body: 'Invalid sync mode: $modeName',
-          );
+          throw WireException.invalidArgument('Invalid sync mode: $modeName');
         }
         syncManager.removeSpecification(task.path);
         syncManager.addSpecification(task.path, mode);
     }
   }
-  return Response(statusCode: HttpStatus.ok, body: 'Tasks completed');
+  return wireOk({WireKey.version: versionName});
+}
+
+/// 把 [WireKey.tasks] 的字节解析成任务列表。
+///
+/// 这段字节是客户端按 `FileTask` 的编码拼出来的，长度字段一旦对不上就会抛
+/// `RangeError` 之类——那是客户端的问题，统一翻成 400，而不是 500。
+List<FileTask> _decodeTasks(List<int> bytes) {
+  try {
+    return tasksFromBytes(Uint8List.fromList(bytes));
+  } catch (error) {
+    throw WireException.invalidArgument(
+      'Malformed "${WireKey.tasks}" payload: ${error.runtimeType}',
+    );
+  }
 }
 
 /// 重命名：读旧 blob 内容写入新路径，再删除旧索引。
@@ -129,34 +134,4 @@ void _rename(
     }
   }
   indexer.removeFile(version, task.path);
-}
-
-/// 请求里没给版本时：优先用索引的 currentVersion，否则兜底 'default'。
-String _resolveVersion(IndexerDatabase indexer, String? version) {
-  final requested = version?.trim();
-  if (requested != null && requested.isNotEmpty) {
-    return requested;
-  }
-  final current = indexer.currentVersion.trim();
-  if (current.isNotEmpty) {
-    return current;
-  }
-  return 'default';
-}
-
-/// 把虚拟路径规范化为不带首尾斜杠的相对路径。
-String _normalizePath(String path) {
-  var normalized = path.replaceAll(r'\', '/').trim();
-  while (normalized.startsWith('/')) {
-    normalized = normalized.substring(1);
-  }
-  while (normalized.endsWith('/') && normalized.isNotEmpty) {
-    normalized = normalized.substring(0, normalized.length - 1);
-  }
-  return normalized;
-}
-
-/// JSON 里的 tasks 是 List<int>，转成 Uint8List 再解析。
-Uint8List _decodeTasks(Object? tasks) {
-  return Uint8List.fromList((tasks! as List).cast<int>());
 }

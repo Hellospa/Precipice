@@ -107,7 +107,7 @@ class _FileManagerState extends State<FileManager> {
   /// 文件 tile 的菜单：切换同步模式 + 复制路径 + 删除。
   List<TileMenuItem> _fileMenuItems(ElementData file) {
     final l10n = AppLocalizations.of(context);
-    final path = joinPath(_browser.currentDirectory, file.fileName);
+    final path = joinPath(_browser.currentDirectory, file.name);
     return [
       TileMenuItem.header(l10n.tileMenuSyncMode),
       for (final mode in SyncMode.values)
@@ -115,7 +115,7 @@ class _FileManagerState extends State<FileManager> {
           syncModeLabel(l10n, mode),
           leading: _syncModeDot(mode),
           trailing: file.syncMode == mode ? _checkMark : null,
-          onSelected: () => _browser.changeSyncMode(file.fileName, mode),
+          onSelected: () => _browser.changeSyncMode(file.name, mode),
         ),
       const TileMenuItem.divider(),
       TileMenuItem.header(l10n.tileMenuActions),
@@ -124,7 +124,7 @@ class _FileManagerState extends State<FileManager> {
         leading: _menuIcon(Icons.copy_rounded),
         onSelected: () => _copyPath(path),
       ),
-      _deleteMenuItem(file.fileName, isDirectory: false),
+      _deleteMenuItem(file.name, isDirectory: false),
     ];
   }
 
@@ -276,18 +276,18 @@ class _FileManagerState extends State<FileManager> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: file.isDirectory
                           ? DirectoryTile(
-                              directoryName: file.fileName,
+                              directoryName: file.name,
                               onTap: () {
-                                _browser.openDirectory(file.fileName);
+                                _browser.openDirectory(file.name);
                               },
                               onSecondaryTap: (position) => showTileContextMenu(
                                 context,
                                 position,
-                                _directoryMenuItems(file.fileName),
+                                _directoryMenuItems(file.name),
                               ),
                             )
                           : FileTile(
-                              fileName: file.fileName,
+                              fileName: file.name,
                               syncMode: file.syncMode,
                               parentDir: _browser.currentDirectory,
                               onSyncModeChanged: _browser.changeSyncMode,

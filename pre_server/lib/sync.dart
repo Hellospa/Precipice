@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:pre_server/server_context.dart';
-import 'package:pre_server/version_indexer.dart';
 import 'package:pre_server/server_logger.dart';
-import 'package:share/version_data.dart';
+import 'package:pre_server/version_indexer.dart';
+import 'package:share/share.dart';
 
 /// 把 Minecraft 目录中 coveredDirs 覆盖的文件同步进 blob 存储，
 /// 并为 [version] 建立或更新快照索引。
@@ -27,9 +26,9 @@ Future<bool> copyFrom({
   bool skipIfUnchanged = true,
 }) async {
   final cfg = config ?? loadConfig();
-  final minecraftDir = cfg['minecraftDir'] as String;
-  final coveredDirs = (cfg['coveredDirs'] as List).cast<String>();
-  final threads = maxThreads ?? cfg['copyThreadCount'] as int? ?? 4;
+  final minecraftDir = cfg[WireConfig.minecraftDir] as String;
+  final coveredDirs = (cfg[WireConfig.coveredDirs] as List).cast<String>();
+  final threads = maxThreads ?? cfg[WireConfig.copyThreadCount] as int? ?? 4;
 
   if (!Directory(minecraftDir).existsSync()) {
     serverLogger.insideLog(
@@ -121,21 +120,20 @@ void _recordVersion(
   }
 
   if (indexer.versionData.isNotEmpty) {
-    indexer.versionData.last.childVersion.add(version);
+    indexer.versionData.last.childVersions.add(version);
   }
   indexer.versionData.add(
     VersionData(
       version: version,
       description: description ?? 'Synced from $minecraftDir',
       timestamp:  timestamp ?? DateTime.now(),
-      childVersion: [],
+      childVersions: [],
     ),
   );
 
   if (updateVersionFile) {
-    File('base/indexer/versions.json').writeAsStringSync(
-      jsonEncode(indexer.versionData),
-    );
+    // 路径与形状都由 IndexerDatabase 决定：跟着 folderPath 走，测试不会写到真实数据。
+    indexer.saveVersionData();
   }
 }
 
@@ -153,9 +151,9 @@ Future<void> copyTo({
   int? maxThreads,
 }) async {
   final cfg = config ?? loadConfig();
-  final minecraftDir = cfg['minecraftDir'] as String;
-  final coveredDirs = (cfg['coveredDirs'] as List).cast<String>();
-  final threads = maxThreads ?? cfg['copyThreadCount'] as int? ?? 4;
+  final minecraftDir = cfg[WireConfig.minecraftDir] as String;
+  final coveredDirs = (cfg[WireConfig.coveredDirs] as List).cast<String>();
+  final threads = maxThreads ?? cfg[WireConfig.copyThreadCount] as int? ?? 4;
 
   final files = indexer.listFiles(version);
   await forEachParallel(files.entries.toList(), threads, (entry) async {

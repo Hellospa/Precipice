@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pre_ui/utils/pcolors.dart';
-import 'package:share/version_data.dart';
+import 'package:share/share.dart';
 
 /// 版本树上的一个节点（含布局位置与分支颜色索引）。
 class VersionTreeNode {
@@ -87,7 +87,7 @@ class VersionTreeLayout {
     final childrenOf = <String, List<VersionData>>{};
     for (final (v, _) in indexed) {
       final children = <VersionData>[];
-      for (final name in v.childVersion) {
+      for (final name in v.childVersions) {
         final child = byName[name];
         if (child != null) {
           children.add(child);
@@ -404,7 +404,7 @@ class _VersionViewState extends State<VersionView> {
                     fontFamily: 'FiraCode-Regular',
                   ),
                 ),
-                if (node.data.description != null) ...[
+                if (node.data.description.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     node.data.description,

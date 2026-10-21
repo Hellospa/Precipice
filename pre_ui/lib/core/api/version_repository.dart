@@ -1,9 +1,6 @@
-import 'dart:convert';
-
-import 'package:share/version_data.dart';
+import 'package:share/share.dart';
 
 import 'api_client.dart';
-import 'api_exception.dart';
 
 class VersionRepository {
   VersionRepository({ApiClient? client}) : _client = client ?? ApiClient();
@@ -11,12 +8,11 @@ class VersionRepository {
   final ApiClient _client;
 
   Future<List<VersionData>> list() async {
-    final response = await _client.post('api/version', {
-      'command': 'list',
+    final response = await _client.post(WireEndpoint.version, {
+      WireKey.command: WireCommand.versionList,
     }, authorize: true);
-    if (!response.ok) {
-      throw ApiException.http(response.statusCode);
-    }
-    return VersionData.fromJson(jsonDecode(response.body) as List<dynamic>);
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    return VersionData.fromJson(data[WireKey.versions] as List<dynamic>);
   }
 }

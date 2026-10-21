@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:share/version_data.dart';
+import 'package:share/share.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// 内容寻址的 blob 存储。
@@ -70,6 +70,8 @@ class IndexerDatabase {
 
   String get _databasePath => '$folderPath/indexer/indexer.db';
 
+  String get _versionDataPath => '$folderPath/indexer/versions.json';
+
   /// 打开数据库（必要时创建 indexer 目录）。
   void open() {
     if (!_opened) {
@@ -80,20 +82,63 @@ class IndexerDatabase {
     }
   }
 
-  /// 从 `indexer/versions.json` 加载版本树记录（不存在或损坏时保持空列表）。
+  /// 从 `<folderPath>/indexer/versions.json` 加载版本树记录。
+  ///
+  /// 文件形状是 [saveVersionData] 写出的 `{"versions": [...], "current": "..."}`；
+  /// 也兼容老版本关闭钩子写下的**裸数组**（那种文件没有 current）。
+  /// 无论哪种，current 缺失/为空时都退回“时间最新的版本”，
+  /// 免得客户端拿到一个空版本号。
   void _loadVersionData() {
-    final file = File('$folderPath/indexer/versions.json');
+    final file = File(_versionDataPath);
     if (!file.existsSync()) {
       return;
     }
     try {
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is List) {
+        versionData = VersionData.fromJson(decoded);
+        currentVersion = _latestVersionName(versionData) ?? '';
+        return;
+      }
+      final json = decoded as Map<String, dynamic>;
       versionData = VersionData.fromJson(
-        jsonDecode(file.readAsStringSync()) as List<dynamic>,
+        json['versions'] as List<dynamic>? ?? const [],
       );
+      currentVersion = (json['current'] as String?) ?? '';
+      if (currentVersion.isEmpty) {
+        currentVersion = _latestVersionName(versionData) ?? '';
+      }
     } catch (_) {
       // 版本树数据损坏时不阻塞启动，后续 copyFrom 会重建内存记录。
       versionData = [];
+      currentVersion = '';
     }
+  }
+
+  /// 把版本树记录写回 `<folderPath>/indexer/versions.json`。
+  ///
+  /// 写入和读取用同一个形状（见 [_loadVersionData]）。路径跟着 [folderPath] 走，
+  /// 所以测试用的临时索引不会碰到真实数据。
+  void saveVersionData() {
+    final file = File(_versionDataPath);
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(
+      jsonEncode({
+        'versions': [for (final version in versionData) version.toJson()],
+        'current': currentVersion,
+      }),
+    );
+  }
+
+  /// 版本树里时间最新的那个版本名；没有记录时返回 null。
+  static String? _latestVersionName(List<VersionData> versions) {
+    VersionData? latest;
+    for (final version in versions) {
+      if (latest == null || version.timestamp.isAfter(latest.timestamp)) {
+        latest = version;
+      }
+    }
+    return latest?.version;
   }
 
   /// 建表并创建索引。

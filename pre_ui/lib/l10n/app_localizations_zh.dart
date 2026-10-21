@@ -131,5 +131,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorUnauthorized => '未授权，请重新登录。';
 
   @override
+  String get errorAlreadyAuthenticated => '当前会话已经登录。';
+
+  @override
   String get errorUnknown => '网络错误，请稍后重试或联系管理员。';
 }
