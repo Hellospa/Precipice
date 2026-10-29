@@ -164,6 +164,54 @@ abstract class AppLocalizations {
   /// **'Search file in directory'**
   String get managerHintSearchFile;
 
+  /// No description provided for @managerToolModeFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder mode'**
+  String get managerToolModeFolder;
+
+  /// No description provided for @managerToolModeSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search mode'**
+  String get managerToolModeSearch;
+
+  /// No description provided for @managerToolGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to path'**
+  String get managerToolGo;
+
+  /// No description provided for @managerToolSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search file'**
+  String get managerToolSearch;
+
+  /// No description provided for @managerToolRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get managerToolRefresh;
+
+  /// No description provided for @managerToolUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get managerToolUpload;
+
+  /// No description provided for @managerToolUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get managerToolUndo;
+
+  /// No description provided for @managerToolRedo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get managerToolRedo;
+
   /// No description provided for @versionViewTitle.
   ///
   /// In en, this message translates to:

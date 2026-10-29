@@ -308,6 +308,25 @@ class _FileManagerState extends State<FileManager> {
     );
   }
 
+  Widget _toolbarTooltip(String message, Widget child) {
+    return Tooltip(
+      message: message,
+      waitDuration: const Duration(milliseconds: 400),
+      preferBelow: true,
+      verticalOffset: 10,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.white70,
+      ),
+      textStyle: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: Color.fromARGB(197, 96, 125, 139),
+      ),
+      child: child,
+    );
+  }
+
   Widget _showTopToolbar(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final buttonText = _browser.isSearchMode
@@ -333,26 +352,31 @@ class _FileManagerState extends State<FileManager> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: PageView(
-                scrollDirection: Axis.vertical,
-                onPageChanged: _browser.changeMode,
-                children: [
-                  Image.asset(
-                    'assets/images/manager/folder.png',
-                    color: const Color.fromARGB(255, 178, 208, 228),
-                    width: 28,
-                    height: 28,
-                  ),
-                  Image.asset(
-                    'assets/images/manager/search.png',
-                    color: const Color.fromARGB(255, 178, 208, 228),
-                    width: 28,
-                    height: 28,
-                  ),
-                ],
+            child: _toolbarTooltip(
+              _browser.isSearchMode
+                  ? l10n.managerToolModeSearch
+                  : l10n.managerToolModeFolder,
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: PageView(
+                  scrollDirection: Axis.vertical,
+                  onPageChanged: _browser.changeMode,
+                  children: [
+                    Image.asset(
+                      'assets/images/manager/folder.png',
+                      color: const Color.fromARGB(255, 178, 208, 228),
+                      width: 28,
+                      height: 28,
+                    ),
+                    Image.asset(
+                      'assets/images/manager/search.png',
+                      color: const Color.fromARGB(255, 178, 208, 228),
+                      width: 28,
+                      height: 28,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -442,57 +466,72 @@ class _FileManagerState extends State<FileManager> {
               ),
             ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (_browser.isSearchMode) {
-                _browser.search(directoryController.text);
-                return;
-              }
-              _browser.goTo(directoryController.text);
-            },
-            child: AnimatedSwitcher(
-              duration: Durations.short4,
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              child: Text(buttonText, key: ValueKey(buttonText)),
+          _toolbarTooltip(
+            _browser.isSearchMode ? l10n.managerToolSearch : l10n.managerToolGo,
+            ElevatedButton(
+              onPressed: () {
+                if (_browser.isSearchMode) {
+                  _browser.search(directoryController.text);
+                  return;
+                }
+                _browser.goTo(directoryController.text);
+              },
+              child: AnimatedSwitcher(
+                duration: Durations.short4,
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: Text(buttonText, key: ValueKey(buttonText)),
+              ),
             ),
           ),
-          CircleLoadingButton(
-            enableFaild: true,
-            onPressed: _browser.reload,
-            child: Image.asset(
-              'assets/images/manager/refresh.png',
-              width: 30,
-              height: 30,
-            ),
-          ),
-          SizedBox(
-            width: 40,
-            height: 40,
-            child: CircleLoadingButton(
+          _toolbarTooltip(
+            l10n.managerToolRefresh,
+            CircleLoadingButton(
               enableFaild: true,
-              onPressed: _browser.upload,
+              onPressed: _browser.reload,
               child: Image.asset(
-                'assets/images/manager/upload.png',
+                'assets/images/manager/refresh.png',
                 width: 30,
                 height: 30,
               ),
             ),
           ),
-          PrecipiceIconButton(
-            onPressed: _browser.undo,
-            child: Image.asset(
-              'assets/images/manager/undo.png',
-              width: 30,
-              height: 30,
+          _toolbarTooltip(
+            l10n.managerToolUpload,
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: CircleLoadingButton(
+                enableFaild: true,
+                onPressed: _browser.upload,
+                child: Image.asset(
+                  'assets/images/manager/upload.png',
+                  width: 30,
+                  height: 30,
+                ),
+              ),
             ),
           ),
-          PrecipiceIconButton(
-            onPressed: _browser.redo,
-            child: Image.asset(
-              'assets/images/manager/redo.png',
-              width: 30,
-              height: 30,
+          _toolbarTooltip(
+            l10n.managerToolUndo,
+            PrecipiceIconButton(
+              onPressed: _browser.undo,
+              child: Image.asset(
+                'assets/images/manager/undo.png',
+                width: 30,
+                height: 30,
+              ),
+            ),
+          ),
+          _toolbarTooltip(
+            l10n.managerToolRedo,
+            PrecipiceIconButton(
+              onPressed: _browser.redo,
+              child: Image.asset(
+                'assets/images/manager/redo.png',
+                width: 30,
+                height: 30,
+              ),
             ),
           ),
         ],

@@ -42,6 +42,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get managerHintSearchFile => '在当前目录中搜索文件';
 
   @override
+  String get managerToolModeFolder => '目录模式';
+
+  @override
+  String get managerToolModeSearch => '搜索模式';
+
+  @override
+  String get managerToolGo => '跳转到路径';
+
+  @override
+  String get managerToolSearch => '搜索文件';
+
+  @override
+  String get managerToolRefresh => '刷新';
+
+  @override
+  String get managerToolUpload => '上传';
+
+  @override
+  String get managerToolUndo => '撤销';
+
+  @override
+  String get managerToolRedo => '重做';
+
+  @override
   String get versionViewTitle => '版本视图';
 
   @override

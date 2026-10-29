@@ -53,6 +53,13 @@ class BlobStore {
 /// 一张 `files` 表记录 (version, path) -> blob_hash，这就是"某个版本有哪些
 /// 内容"的答案来源。每个版本还可以创建一个 `version_<name>` 视图，
 /// 查询时就像一张独立的表。
+///
+/// 同步模式（[SyncMode]，库里存 `SyncMode.index`：0 = must、1 = optional、
+/// 2 = ignore）全部**只**存在这个库里，不再有内存副本：
+///
+/// - `files.sync_mode`：每个文件各自的模式，落库时就把规则/默认解析成确定值；
+/// - `sync_settings.default_mode`：全局默认模式（单行表，id 恒为 1）；
+/// - `sync_rules.name -> sync_mode`：按文件名匹配的规则，新行落库时套用。
 class IndexerDatabase {
   /// 以 [folderPath] 为根创建版本索引。
   IndexerDatabase(this.folderPath);
@@ -68,17 +75,113 @@ class IndexerDatabase {
   /// 当前版本数据 存储着每一个版本的信息
   List<VersionData> versionData = [];
 
+  /// `sync_settings` / `sync_rules` 的进程内缓存。
+  ///
+  /// 批量落库（`copyFrom` 一个目录几百个文件）时，若每次 `addFile` 都查一遍
+  /// 规则和默认值，会把库打成筛子；这里缓存一份，写操作时失效。
+  bool _syncSettingsLoaded = false;
+  Map<String, SyncMode> _syncRuleCache = const {};
+  SyncMode _defaultModeCache = SyncMode.must;
+
   String get _databasePath => '$folderPath/indexer/indexer.db';
 
   String get _versionDataPath => '$folderPath/indexer/versions.json';
 
-  /// 打开数据库（必要时创建 indexer 目录）。
+  /// 打开数据库（必要时创建 indexer 目录），并保证表结构是最新的。
   void open() {
-    if (!_opened) {
-      File(_databasePath).parent.createSync(recursive: true);
-      _database = sqlite3.open(_databasePath);
-      _opened = true;
-      _loadVersionData();
+    if (_opened) {
+      return;
+    }
+    File(_databasePath).parent.createSync(recursive: true);
+    _database = sqlite3.open(_databasePath);
+    _opened = true;
+    _ensureSchema();
+    _loadVersionData();
+  }
+
+  /// 建表、建索引，补上老库缺的列，并把缺的同步模式物化出来。
+  ///
+  /// `CREATE TABLE IF NOT EXISTS` 对已存在的表什么都不做，所以
+  /// `sync_mode` 需要单独用 `ALTER TABLE` 补，补完之后再把 NULL 一次性解析成
+  /// 确定的模式（规则优先、否则默认），从此这一列不再有 NULL。
+  void _ensureSchema() {
+    _database
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS files (
+          version   TEXT NOT NULL,
+          path      TEXT NOT NULL,
+          blob_hash TEXT NOT NULL,
+          sync_mode INTEGER,
+          PRIMARY KEY (version, path)
+        )
+      ''')
+      ..execute(
+        'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
+      )
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS sync_settings (
+          id           INTEGER PRIMARY KEY CHECK (id = 1),
+          default_mode INTEGER NOT NULL
+        )
+      ''')
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS sync_rules (
+          name      TEXT PRIMARY KEY,
+          sync_mode INTEGER NOT NULL
+        )
+      ''')
+      ..execute(
+        'INSERT OR IGNORE INTO sync_settings (id, default_mode) VALUES (1, ?)',
+        [SyncMode.must.index],
+      );
+    _syncSettingsLoaded = false;
+    if (!_hasSyncModeColumn()) {
+      _database.execute('ALTER TABLE files ADD COLUMN sync_mode INTEGER');
+      _materializeSyncModes();
+    }
+  }
+
+  /// `files` 表里是否已经有 `sync_mode` 列。
+  bool _hasSyncModeColumn() {
+    for (final column in _database.select('PRAGMA table_info(files)')) {
+      if (column['name'] == _syncModeColumn) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 把 `files.sync_mode` 还是 NULL 的行按「规则 -> 默认」解析成确定值。
+  ///
+  /// 只在补列那一次跑；之后的 `addFile` 已经在写入时就物化了。
+  void _materializeSyncModes() {
+    final rows = _database.select(
+      'SELECT version, path FROM files WHERE $_syncModeColumn IS NULL',
+    );
+    if (rows.isEmpty) {
+      return;
+    }
+    _syncSettingsLoaded = false;
+    final rules = syncRules();
+    final fallback = defaultSyncMode;
+    _database.execute('BEGIN');
+    try {
+      for (final row in rows) {
+        final path = row['path'] as String;
+        _database.execute(
+          'UPDATE files SET $_syncModeColumn = ? '
+          'WHERE version = ? AND path = ?',
+          [
+            _encodeSyncMode(_matchRule(rules, path) ?? fallback),
+            row['version'],
+            path,
+          ],
+        );
+      }
+      _database.execute('COMMIT');
+    } catch (_) {
+      _database.execute('ROLLBACK');
+      rethrow;
     }
   }
 
@@ -141,35 +244,132 @@ class IndexerDatabase {
     return latest?.version;
   }
 
-  /// 建表并创建索引。
+  /// 建表并创建索引（幂等）。
+  ///
+  /// 表结构的实际保证在 [open] 里做，这里只为兼容旧调用点保留；
+  /// 无论数据库文件是否已存在，`open` 都会补齐缺失的表/列。
   void init({bool alwaysCreate = false}) {
-    if (!alwaysCreate && File(_databasePath).existsSync()) {
-      open();
-      return;
-    }
     open();
-    _database
-      ..execute('''
-        CREATE TABLE IF NOT EXISTS files (
-          version   TEXT NOT NULL,
-          path      TEXT NOT NULL,
-          blob_hash TEXT NOT NULL,
-          PRIMARY KEY (version, path)
-        )
-      ''')
-      ..execute(
-        'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
-      );
   }
 
-  /// 在 [version] 中记录 [path] -> [blobHash]，已存在则覆盖。
-  void addFile(String version, String path, String blobHash) {
+  /// 在 [version] 中记录 [path] -> [blobHash]，已存在则更新。
+  ///
+  /// 同步模式在写入时就物化：新行取 [syncMode]，没给就按
+  /// [resolveSyncMode]（规则 -> 默认）解析——所以库里不会留下"待定"的行。
+  /// 已存在的行，[syncMode] 为 null 时**保持原样**：重新上传内容不应该顺手
+  /// 把同步策略重置掉。
+  void addFile(
+    String version,
+    String path,
+    String blobHash, {
+    SyncMode? syncMode,
+  }) {
+    open();
+    final stored = _encodeSyncMode(syncMode ?? resolveSyncMode(path));
+    _database.execute(
+      'INSERT INTO files (version, path, blob_hash, $_syncModeColumn) '
+      'VALUES (?, ?, ?, ?) '
+      'ON CONFLICT(version, path) DO UPDATE SET '
+      'blob_hash = excluded.blob_hash, '
+      '$_syncModeColumn = COALESCE(?, files.$_syncModeColumn)',
+      [version, path, blobHash, stored, _encodeSyncMode(syncMode)],
+    );
+  }
+
+  /// 写入 [version] 中 [path] 的同步模式；该行不存在时返回 false（不新建行）。
+  bool setSyncMode(String version, String path, SyncMode mode) {
     open();
     _database.execute(
-      'INSERT OR REPLACE INTO files (version, path, blob_hash) '
-      'VALUES (?, ?, ?)',
-      [version, path, blobHash],
+      'UPDATE files SET $_syncModeColumn = ? WHERE version = ? AND path = ?',
+      [_encodeSyncMode(mode), version, path],
     );
+    return _database.updatedRows > 0;
+  }
+
+  /// 全局默认同步模式（`sync_settings` 表的唯一一行）。
+  SyncMode get defaultSyncMode {
+    open();
+    _ensureSyncSettings();
+    return _defaultModeCache;
+  }
+
+  /// 改写全局默认模式；只影响之后落库的行，已物化的行不动。
+  void setDefaultSyncMode(SyncMode mode) {
+    open();
+    _database.execute(
+      'INSERT INTO sync_settings (id, default_mode) VALUES (1, ?) '
+      'ON CONFLICT(id) DO UPDATE SET default_mode = excluded.default_mode',
+      [_encodeSyncMode(mode)],
+    );
+    _syncSettingsLoaded = false;
+  }
+
+  /// 按文件名匹配的同步模式规则：name -> mode，按写入顺序排列（先写先匹配）。
+  Map<String, SyncMode> syncRules() {
+    open();
+    _ensureSyncSettings();
+    return Map<String, SyncMode>.of(_syncRuleCache);
+  }
+
+  /// 新增或改写一条规则（同名覆盖）。
+  void setSyncRule(String name, SyncMode mode) {
+    open();
+    _database.execute(
+      'INSERT INTO sync_rules (name, $_syncModeColumn) VALUES (?, ?) '
+      'ON CONFLICT(name) DO UPDATE SET '
+      '$_syncModeColumn = excluded.$_syncModeColumn',
+      [name, _encodeSyncMode(mode)],
+    );
+    _syncSettingsLoaded = false;
+  }
+
+  /// 删除一条规则；不存在时返回 false。
+  bool removeSyncRule(String name) {
+    open();
+    _database.execute('DELETE FROM sync_rules WHERE name = ?', [name]);
+    final removed = _database.updatedRows > 0;
+    _syncSettingsLoaded = false;
+    return removed;
+  }
+
+  /// [path] 落库时该用哪个模式：命中规则用规则，否则用默认模式。
+  SyncMode resolveSyncMode(String path) {
+    open();
+    _ensureSyncSettings();
+    return _matchRule(_syncRuleCache, path) ?? _defaultModeCache;
+  }
+
+  /// 按文件名匹配规则：只看路径末段，`contains` 语义（与历史行为一致）。
+  static SyncMode? _matchRule(Map<String, SyncMode> rules, String path) {
+    final name = path.split('/').last;
+    for (final entry in rules.entries) {
+      if (name.contains(entry.key)) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
+
+  /// 载入并缓存 `sync_settings` 与 `sync_rules`。
+  void _ensureSyncSettings() {
+    if (_syncSettingsLoaded) {
+      return;
+    }
+    final settings = _database.select(
+      'SELECT default_mode FROM sync_settings WHERE id = 1',
+    );
+    _defaultModeCache = settings.isEmpty
+        ? SyncMode.must
+        : _decodeSyncMode(settings.first['default_mode']) ?? SyncMode.must;
+    final rules = _database.select(
+      'SELECT name, $_syncModeColumn FROM sync_rules ORDER BY rowid',
+    );
+    _syncRuleCache = {
+      for (final row in rules)
+        row['name'] as String:
+            _decodeSyncMode(row[_syncModeColumn]) ?? _defaultModeCache,
+    };
+    _syncSettingsLoaded = true;
   }
 
   /// 从 [version] 中移除 [path]。
@@ -216,6 +416,36 @@ class IndexerDatabase {
     return result.isEmpty ? null : result.first['blob_hash'] as String;
   }
 
+  /// [version] 中 [path] 的同步模式；该路径不在索引里时返回 null。
+  SyncMode? syncModeOf(String version, String path) {
+    open();
+    final result = _database.select(
+      'SELECT $_syncModeColumn FROM files WHERE version = ? AND path = ?',
+      [version, path],
+    );
+    if (result.isEmpty) {
+      return null;
+    }
+    return _decodeSyncMode(result.first[_syncModeColumn]) ?? defaultSyncMode;
+  }
+
+  /// [version] 全部文件的同步模式：path -> SyncMode。
+  ///
+  /// 一次查询拿全，列表接口按路径查表比逐个 [syncModeOf] 少一堆往返。
+  Map<String, SyncMode> syncModes(String version) {
+    open();
+    _ensureSyncSettings();
+    final result = _database.select(
+      'SELECT path, $_syncModeColumn FROM files WHERE version = ?',
+      [version],
+    );
+    return {
+      for (final row in result)
+        row['path'] as String:
+            _decodeSyncMode(row[_syncModeColumn]) ?? _defaultModeCache,
+    };
+  }
+
   /// [version] 的全部文件：path -> blob_hash。
   Map<String, String> listFiles(String version) {
     open();
@@ -259,12 +489,14 @@ class IndexerDatabase {
   }
 
   /// 把 [fromVersion] 的快照复制为 [toVersion]。
-  /// 只复制索引行；blob 因内容寻址天然共享，无需复制文件。
+  /// 只复制索引行（含同步模式）；blob 因内容寻址天然共享，无需复制文件。
   void copyVersion(String fromVersion, String toVersion) {
     open();
+    const columns = 'version, path, blob_hash, $_syncModeColumn';
     _database.execute(
-      'INSERT OR REPLACE INTO files (version, path, blob_hash) '
-      'SELECT ?, path, blob_hash FROM files WHERE version = ?',
+      'INSERT OR REPLACE INTO files ($columns) '
+      'SELECT ?, path, blob_hash, $_syncModeColumn '
+      'FROM files WHERE version = ?',
       [toVersion, fromVersion],
     );
   }
@@ -332,11 +564,26 @@ class IndexerDatabase {
 
   static String _quote(String value) => "'${value.replaceAll("'", "''")}'";
 
+  /// 同步模式列名（读写都走这一个常量，改名时只改这里）。
+  static const String _syncModeColumn = 'sync_mode';
+
+  /// 同步模式入库：直接用 [SyncMode.index]，即 0 = must、1 = optional、2 = ignore。
+  static int? _encodeSyncMode(SyncMode? mode) => mode?.index;
+
+  /// 出库：NULL 或越界值一律当成「没有记录」，由调用方给兜底值。
+  static SyncMode? _decodeSyncMode(Object? value) {
+    if (value is! int || value < 0 || value >= SyncMode.values.length) {
+      return null;
+    }
+    return SyncMode.values[value];
+  }
+
   /// 关闭数据库。
   void close() {
     if (_opened) {
       _database.close();
       _opened = false;
+      _syncSettingsLoaded = false;
     }
   }
 }

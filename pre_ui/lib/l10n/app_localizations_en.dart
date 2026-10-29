@@ -42,6 +42,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get managerHintSearchFile => 'Search file in directory';
 
   @override
+  String get managerToolModeFolder => 'Folder mode';
+
+  @override
+  String get managerToolModeSearch => 'Search mode';
+
+  @override
+  String get managerToolGo => 'Go to path';
+
+  @override
+  String get managerToolSearch => 'Search file';
+
+  @override
+  String get managerToolRefresh => 'Refresh';
+
+  @override
+  String get managerToolUpload => 'Upload';
+
+  @override
+  String get managerToolUndo => 'Undo';
+
+  @override
+  String get managerToolRedo => 'Redo';
+
+  @override
   String get versionViewTitle => 'Version View';
 
   @override
@@ -135,7 +159,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorUnauthorized => 'Unauthorized, please log in again.';
 
   @override
-  String get errorAlreadyAuthenticated => 'This session is already authenticated.';
+  String get errorAlreadyAuthenticated =>
+      'This session is already authenticated.';
 
   @override
   String get errorUnknown =>

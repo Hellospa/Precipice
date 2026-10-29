@@ -20,24 +20,23 @@ void main() {
   late ServerContext serverContext;
   late IndexerDatabase indexer;
   late BlobStore blob;
-  late SyncModeManager syncManager;
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('finder_test');
-    indexer = IndexerDatabase(tempDir.path)..init();
+    // 规则先写：addFile 落库时就会按规则物化 a.jar 的模式。
+    indexer = IndexerDatabase(tempDir.path)
+      ..init()
+      ..setSyncRule('a.jar', SyncMode.optional);
     indexer.currentVersion = 'v1';
     indexer
       ..addFile('v1', 'mods/a.jar', 'hash-a')
       ..addFile('v1', 'mods/sub/b.jar', 'hash-b')
       ..addFile('v1', 'config/c.toml', 'hash-c');
     blob = BlobStore(tempDir.path);
-    syncManager = SyncModeManager()
-      ..addSpecification('a.jar', SyncMode.optional);
     serverContext = ServerContext()
       ..config = {}
       ..addData('indexer', indexer)
-      ..addData('blob', blob)
-      ..addData('syncManager', syncManager);
+      ..addData('blob', blob);
   });
 
   tearDown(() {
@@ -191,17 +190,18 @@ void main() {
     expect(indexer.getBlobHash('v1', 'mods/new.jar'), hash);
   });
 
-  test('update changeSyncMode 更新同步模式', () async {
+  test('update changeSyncMode 的路径不在索引里时落成规则', () async {
     final response = await updateCommand([
       FileTask(
-        'b.jar',
+        'later/b.jar',
         FileTaskType.changeSyncMode,
         Uint8List.fromList(utf8.encode('ignore')),
       ),
     ]);
 
     expect(response.statusCode, HttpStatus.ok);
-    expect(syncManager.getSyncMode('b.jar'), SyncMode.ignore);
+    expect(indexer.syncRules()['b.jar'], SyncMode.ignore);
+    expect(indexer.resolveSyncMode('mods/b.jar'), SyncMode.ignore);
   });
 
   test('update changeSyncMode 取值非法时返回 400', () async {
@@ -259,5 +259,60 @@ void main() {
 
     expect(indexer.getBlobHash('v1', 'mo_s/x.jar'), isNull);
     expect(indexer.getBlobHash('v1', 'moXs/y.jar'), 'hash-y');
+  });
+
+  test('list 优先用索引里的显式 syncMode', () async {
+    indexer.setSyncMode('v1', 'mods/a.jar', SyncMode.ignore);
+
+    final data = await dataOf(await listCommand('mods/'));
+    final elements = (data[WireKey.elements] as List)
+        .cast<Map<String, dynamic>>();
+    expect(elements[1][WireKey.name], 'a.jar');
+    expect(elements[1][WireKey.syncMode], 'ignore');
+  });
+
+  test('update add 覆盖已有文件时不清掉显式 syncMode', () async {
+    indexer.setSyncMode('v1', 'mods/a.jar', SyncMode.ignore);
+
+    final response = await updateCommand([
+      FileTask('mods/a.jar', FileTaskType.add, Uint8List.fromList([3, 4])),
+    ]);
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNot('hash-a'));
+    expect(indexer.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+  });
+
+  test('update rename 把显式 syncMode 带到新路径', () async {
+    final hash = blob.storeFile(Uint8List.fromList([7, 8, 9]));
+    indexer.addFile('v1', 'mods/renamed.jar', hash, syncMode: SyncMode.ignore);
+
+    final response = await updateCommand([
+      FileTask(
+        'mods/renamed.jar',
+        FileTaskType.rename,
+        Uint8List.fromList(utf8.encode('mods/moved.jar')),
+      ),
+    ]);
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(indexer.getBlobHash('v1', 'mods/moved.jar'), hash);
+    expect(indexer.syncModeOf('v1', 'mods/moved.jar'), SyncMode.ignore);
+    expect(indexer.syncModeOf('v1', 'mods/renamed.jar'), isNull);
+  });
+
+  test('update changeSyncMode 命中索引行时改那一行', () async {
+    final response = await updateCommand([
+      FileTask(
+        'mods/a.jar',
+        FileTaskType.changeSyncMode,
+        Uint8List.fromList(utf8.encode('ignore')),
+      ),
+    ]);
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(indexer.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+    // 命中了行就不该再落规则（规则里只有 setUp 预置的 a.jar）。
+    expect(indexer.syncRules().keys, ['a.jar']);
   });
 }

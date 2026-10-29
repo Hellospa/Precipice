@@ -43,7 +43,6 @@ Future<void> init(InternetAddress address, int port) async {
   }
   globalContext
     ..config = config
-    ..addData('syncManager', SyncModeManager())
     ..addData('blob', blobStore)
     ..addData('indexer', indexer);
   serverLogger.log('server initialized on port $port');

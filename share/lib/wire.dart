@@ -30,8 +30,30 @@
 /// | `POST /api/version` | `list` | — | `{versions[]}` |
 /// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
 /// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
+/// | `POST /api/version` | `diff` | `version?` `baseVersion?` | `{version, baseVersion, counts, operations[]}` |
 /// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
+/// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
 /// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
+///
+/// ## 对比结果（`diff` / `download_compare`）的形状
+///
+/// ```jsonc
+/// {
+///   "version": "v2",              // 目标版本
+///   "baseVersion": "v1",          // 基线版本；跟客户端哈希对比时没有这个字段
+///   "counts": {"add": 3, "modify": 1, "delete": 2,
+///              "unchanged": 500, "ignored": 4, "kept": 6},
+///   "operations": [               // 只列"要动手"的，按 path 排序
+///     {"path": "mods/a.jar", "operation": "add", "syncMode": "must", "blobHash": "…"},
+///     {"path": "mods/b.jar", "operation": "modify", "syncMode": "must", "blobHash": "…"},
+///     {"path": "mods/c.jar", "operation": "delete", "syncMode": "must"}
+///   ]
+/// }
+/// ```
+///
+/// `operation` 与 `FileTaskType` 同名：`add`（目标有、基线没有）、`modify`（都有但内容不同）、
+/// `delete`（基线有、目标没有）。`syncMode` 决定动不动：`ignore` 一律不动，
+/// `optional` 只补缺失（不覆盖、不删除），`must` 三者都动。
 library;
 
 /// 顶层标量与鉴权方案。
@@ -96,10 +118,25 @@ abstract final class WireKey {
   static const String childVersions = 'childVersions';
   static const String timestamp = 'timestamp';
   static const String currentVersion = 'currentVersion';
+  static const String baseVersion = 'baseVersion';
   static const String coveredDirs = 'coveredDirs';
   static const String created = 'created';
   static const String diff = 'diff';
   static const String clientHashs = 'clientHashs';
+
+  /// 对比结果：要动手的操作列表 + 各类计数。
+  static const String operations = 'operations';
+  static const String operation = 'operation';
+  static const String counts = 'counts';
+  static const String blobHash = 'blobHash';
+
+  /// `counts` 里的键（前三个与 [operations] 里的 `operation` 同值）。
+  static const String countAdd = 'add';
+  static const String countModify = 'modify';
+  static const String countDelete = 'delete';
+  static const String unchanged = 'unchanged';
+  static const String ignored = 'ignored';
+  static const String kept = 'kept';
 }
 
 /// POST 请求里的 `command` 取值。
@@ -110,6 +147,7 @@ abstract final class WireCommand {
   static const String versionList = 'list';
   static const String versionCopyToBase = 'copy_to_base';
   static const String versionPushToMcServer = 'push_to_mc_server';
+  static const String versionDiff = 'diff';
   static const String downloadCurrentVersion = 'get_current_version';
   static const String download = 'download';
   static const String downloadGetCoveredDir = 'get_covered_dirs';

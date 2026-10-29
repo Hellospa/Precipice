@@ -39,7 +39,6 @@ Future<Response> _handle(RequestContext context) async {
 Response _list(WireRequest request) {
   final serverContext = request.context.read<ServerContext>();
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
-  final syncManager = serverContext.data['syncManager'] as SyncModeManager;
   final versionName = resolveVersion(indexer, request.requestedVersion);
   final dirPath = requireVirtualPath(
     request.optionalString(WireKey.path) ?? '',
@@ -50,21 +49,26 @@ Response _list(WireRequest request) {
     throw WireException.notFound('Directory not found: "$dirPath"');
   }
 
+  // 同步模式全部来自索引库：每个文件一行 sync_mode，文件夹用全局默认模式。
+  final defaultMode = indexer.defaultSyncMode;
+  final modes = indexer.syncModes(versionName);
+  final prefix = dirPath.isEmpty ? '' : '$dirPath/';
+
   final elements = [
     for (final (name, isDirectory) in children)
       {
         WireKey.name: name,
         WireKey.isDirectory: isDirectory,
         WireKey.syncMode: isDirectory
-            ? syncManager.defaultMode.name
-            : syncManager.getSyncMode(name).name,
+            ? defaultMode.name
+            : (modes['$prefix$name'] ?? defaultMode).name,
       },
   ];
 
   return wireOk({
     WireKey.version: versionName,
     WireKey.path: dirPath,
-    WireKey.defaultSyncMode: syncManager.defaultMode.name,
+    WireKey.defaultSyncMode: defaultMode.name,
     WireKey.elements: elements,
   });
 }
@@ -75,7 +79,6 @@ Response _update(WireRequest request) {
   final serverContext = request.context.read<ServerContext>();
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
   final blob = serverContext.data['blob'] as BlobStore;
-  final syncManager = serverContext.data['syncManager'] as SyncModeManager;
   final versionName = resolveVersion(indexer, request.requestedVersion);
   final tasks = _decodeTasks(request.requiredBytes(WireKey.tasks));
 
@@ -97,8 +100,11 @@ Response _update(WireRequest request) {
         if (mode == null) {
           throw WireException.invalidArgument('Invalid sync mode: $modeName');
         }
-        syncManager.removeSpecification(task.path);
-        syncManager.addSpecification(task.path, mode);
+        // 路径已经在索引里就直接改那一行；还没有就先记一条按文件名匹配的规则，
+        // 等它落库时自动套用（规则同样存在库里）。
+        if (!indexer.setSyncMode(versionName, task.path, mode)) {
+          indexer.setSyncRule(task.path.split('/').last, mode);
+        }
     }
   }
   return wireOk({WireKey.version: versionName});
@@ -119,6 +125,9 @@ List<FileTask> _decodeTasks(List<int> bytes) {
 }
 
 /// 重命名：读旧 blob 内容写入新路径，再删除旧索引。
+///
+/// 同步模式跟着文件走：旧路径上的显式模式会带到新路径，
+/// 否则重命名一次就把用户设置好的同步策略弄丢了。
 void _rename(
   BlobStore blob,
   IndexerDatabase indexer,
@@ -127,10 +136,16 @@ void _rename(
 ) {
   final newPath = utf8.decode(task.appendData);
   final oldHash = indexer.getBlobHash(version, task.path);
+  final oldMode = indexer.syncModeOf(version, task.path);
   if (oldHash != null) {
     final source = blob.getFile(oldHash)?.readAsBytesSync();
     if (source != null) {
-      indexer.addFile(version, newPath, blob.storeFile(source));
+      indexer.addFile(
+        version,
+        newPath,
+        blob.storeFile(source),
+        syncMode: oldMode,
+      );
     }
   }
   indexer.removeFile(version, task.path);

@@ -161,6 +161,212 @@ void main() {
     });
   });
 
+  group('IndexerDatabase sync_mode 列', () {
+    test('addFile 带 syncMode 时按 0/1/2 入库', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.must)
+        ..addFile('v1', 'mods/b.jar', 'h2', syncMode: SyncMode.optional)
+        ..addFile('v1', 'mods/c.jar', 'h3', syncMode: SyncMode.ignore);
+
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.must);
+      expect(db.syncModeOf('v1', 'mods/b.jar'), SyncMode.optional);
+      expect(db.syncModeOf('v1', 'mods/c.jar'), SyncMode.ignore);
+      expect(
+        db.query('SELECT path, sync_mode FROM files ORDER BY path'),
+        [
+          {'path': 'mods/a.jar', 'sync_mode': 0},
+          {'path': 'mods/b.jar', 'sync_mode': 1},
+          {'path': 'mods/c.jar', 'sync_mode': 2},
+        ],
+      );
+      db.close();
+    });
+
+    test('没给 syncMode 的新行按默认模式物化', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1');
+
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.must);
+      expect(
+        db.query('SELECT sync_mode FROM files'),
+        [
+          {'sync_mode': 0},
+        ],
+      );
+      expect(db.listFiles('v1'), {'mods/a.jar': 'h1'});
+      db.close();
+    });
+
+    test('没给 syncMode 的新行按规则物化', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..setSyncRule('a.jar', SyncMode.optional)
+        ..addFile('v1', 'mods/a.jar', 'h1')
+        ..addFile('v1', 'mods/b.jar', 'h2');
+
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.optional);
+      expect(db.syncModeOf('v1', 'mods/b.jar'), SyncMode.must);
+      db.close();
+    });
+
+    test('默认模式存在库里，重新打开后还在，并影响新行', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..setDefaultSyncMode(SyncMode.ignore)
+        ..addFile('v1', 'mods/a.jar', 'h1');
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+      db.close();
+
+      final reopened = IndexerDatabase(tempDir.path)..open();
+      expect(reopened.defaultSyncMode, SyncMode.ignore);
+      reopened.addFile('v1', 'mods/b.jar', 'h2');
+      expect(reopened.syncModeOf('v1', 'mods/b.jar'), SyncMode.ignore);
+      reopened.close();
+    });
+
+    test('规则可按名字增删，且记住写入顺序', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..setSyncRule('optifine', SyncMode.ignore)
+        ..setSyncRule('xaero', SyncMode.optional);
+
+      expect(db.resolveSyncMode('mods/optifine-parallel.jar'), SyncMode.ignore);
+      expect(db.resolveSyncMode('mods/xaero-minimap.jar'), SyncMode.optional);
+      expect(db.resolveSyncMode('mods/create.jar'), SyncMode.must);
+      expect(db.syncRules().keys, ['optifine', 'xaero']);
+
+      db.setSyncRule('xaero', SyncMode.ignore);
+      expect(db.resolveSyncMode('mods/xaero-minimap.jar'), SyncMode.ignore);
+      expect(db.removeSyncRule('optifine'), isTrue);
+      expect(db.removeSyncRule('nope'), isFalse);
+      expect(db.resolveSyncMode('mods/optifine-parallel.jar'), SyncMode.must);
+      db.close();
+    });
+
+    test('规则先写先匹配（同名片段时以先写入的为准）', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..setSyncRule('a', SyncMode.ignore)
+        ..setSyncRule('a.jar', SyncMode.optional);
+
+      expect(db.resolveSyncMode('mods/a.jar'), SyncMode.ignore);
+      db.close();
+    });
+
+    test('再次 addFile 不传 syncMode 时保留已有模式', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.ignore)
+        ..addFile('v1', 'mods/a.jar', 'h2');
+
+      expect(db.getBlobHash('v1', 'mods/a.jar'), 'h2');
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+      db.close();
+    });
+
+    test('再次 addFile 显式传 syncMode 时覆盖旧值', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.ignore)
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.optional);
+
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.optional);
+      db.close();
+    });
+
+    test('setSyncMode 只改已存在的行，不会凭空建行', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1');
+
+      expect(db.setSyncMode('v1', 'mods/a.jar', SyncMode.ignore), isTrue);
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+      expect(db.setSyncMode('v1', 'mods/ghost.jar', SyncMode.ignore), isFalse);
+      expect(db.listFiles('v1').keys, ['mods/a.jar']);
+      db.close();
+    });
+
+    test('syncModes 返回整个版本的模式，且按版本隔离', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.optional)
+        ..addFile('v1', 'mods/b.jar', 'h2')
+        ..addFile('v2', 'mods/a.jar', 'h1', syncMode: SyncMode.ignore);
+
+      expect(db.syncModes('v1'), {
+        'mods/a.jar': SyncMode.optional,
+        'mods/b.jar': SyncMode.must,
+      });
+      expect(db.syncModes('v2'), {'mods/a.jar': SyncMode.ignore});
+      db.close();
+    });
+
+    test('copyVersion 连 sync_mode 一起复制', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.optional)
+        ..addFile('v1', 'mods/b.jar', 'h2')
+        ..copyVersion('v1', 'v2');
+
+      expect(db.syncModes('v2'), {
+        'mods/a.jar': SyncMode.optional,
+        'mods/b.jar': SyncMode.must,
+      });
+      db.close();
+    });
+
+    test('删除行时 sync_mode 跟着消失', () {
+      final db = IndexerDatabase(tempDir.path)
+        ..init()
+        ..addFile('v1', 'mods/a.jar', 'h1', syncMode: SyncMode.ignore)
+        ..addFile('v1', 'mods/sub/b.jar', 'h2', syncMode: SyncMode.ignore);
+
+      db
+        ..removeFile('v1', 'mods/a.jar')
+        ..removeFilesUnder('v1', 'mods/sub');
+
+      expect(db.syncModeOf('v1', 'mods/a.jar'), isNull);
+      expect(db.syncModeOf('v1', 'mods/sub/b.jar'), isNull);
+      db.close();
+    });
+
+    test('老库（没有 sync_mode 列）打开时自动补列并物化模式', () {
+      final legacyDir = Directory('${tempDir.path}/indexer')
+        ..createSync(recursive: true);
+      final legacy = sqlite3.open('${legacyDir.path}/indexer.db');
+      legacy
+        ..execute('''
+          CREATE TABLE files (
+            version   TEXT NOT NULL,
+            path      TEXT NOT NULL,
+            blob_hash TEXT NOT NULL,
+            PRIMARY KEY (version, path)
+          )
+        ''')
+        ..execute('CREATE INDEX idx_files_blob ON files (blob_hash)')
+        ..execute(
+          'INSERT INTO files (version, path, blob_hash) '
+          "VALUES ('v1', 'mods/a.jar', 'h1')",
+        )
+        ..close();
+
+      final db = IndexerDatabase(tempDir.path)..init();
+      expect(db.getBlobHash('v1', 'mods/a.jar'), 'h1');
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.must);
+      expect(
+        db.query('SELECT COUNT(*) AS n FROM files WHERE sync_mode IS NULL'),
+        [
+          {'n': 0},
+        ],
+      );
+      expect(db.setSyncMode('v1', 'mods/a.jar', SyncMode.optional), isTrue);
+      expect(db.syncModeOf('v1', 'mods/a.jar'), SyncMode.optional);
+      db.close();
+    });
+  });
+
   group('IndexerDatabase 版本树记录（versions.json）', () {
     /// versions.json 必须落在索引自己的目录里，不能写死 `base/`。
     File versionFile() => File('${tempDir.path}/indexer/versions.json');
