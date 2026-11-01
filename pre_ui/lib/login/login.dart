@@ -52,6 +52,7 @@ class _LoginPageState extends State<LoginPage> {
         setState(() {
           _message = _LoginMessage.success;
         });
+        Navigator.pushNamed(context, '/manager');
         return;
       case AuthOutcome.invalidCredentials:
         shakingTextKey.currentState?.shake();

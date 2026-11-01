@@ -53,5 +53,11 @@
   "errorBadRequest": "请求参数有误，请检查参数。",
   "errorUnauthorized": "未授权，请重新登录。",
   "errorAlreadyAuthenticated": "当前会话已经登录。",
-  "errorUnknown": "网络错误，请稍后重试或联系管理员。"
+  "errorUnknown": "网络错误，请稍后重试或联系管理员。",
+
+  "updateTitle": "上传更新",
+  "updateToBuffer": "上传至缓冲区",
+  "updateToBufferTip": "上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。",
+  "updateToVersion": "上传至版本",
+  "updateToVersionTip": "上传至版本后，客户端会立即同步文件，发布后会生成一个版本。"
 }

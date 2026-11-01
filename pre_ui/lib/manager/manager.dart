@@ -91,29 +91,34 @@ class _ManagerState extends State<Manager> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        ManagerBackground(),
-        Row(
-          children: [
-            Expanded(flex: 5, child: FileManager(controller: _fileBrowser)),
-            Expanded(
-              flex: 2,
-              child: VersionPanel(
-                controller: _versionController,
-                onVersionSelected: _onVersionSelected,
+    // Manager 是独立路由，必须自己提供 Material 祖先：FileManager 里的
+    // TextField / ElevatedButton / Tooltip 与文件 tile 的 InkWell 都要向上找
+    // Material，缺了会直接抛 “No Material widget found.”。
+    return Scaffold(
+      body: Stack(
+        children: [
+          ManagerBackground(),
+          Row(
+            children: [
+              Expanded(flex: 5, child: FileManager(controller: _fileBrowser)),
+              Expanded(
+                flex: 2,
+                child: VersionPanel(
+                  controller: _versionController,
+                  onVersionSelected: _onVersionSelected,
+                ),
               ),
-            ),
-          ],
-        ),
-        MessageStack(),
-        ValueListenableBuilder(
-          valueListenable: DragService.instance.dragging,
-          builder: (_, dragging, _) {
-            return dragging.dragging ? DropOverlay() : const SizedBox.shrink();
-          },
-        ),
-      ],
+            ],
+          ),
+          MessageStack(),
+          ValueListenableBuilder(
+            valueListenable: DragService.instance.dragging,
+            builder: (_, dragging, _) {
+              return dragging.dragging ? DropOverlay() : const SizedBox.shrink();
+            },
+          ),
+        ],
+      ),
     );
   }
 }

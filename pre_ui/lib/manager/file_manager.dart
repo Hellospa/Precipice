@@ -32,6 +32,8 @@ class _FileManagerState extends State<FileManager> {
   String? _lastDirectory;
   bool _lastSearchMode = false;
 
+  int _updateSelectedOption = 0;
+
   FileBrowserController get _browser => widget.controller;
 
   @override
@@ -240,6 +242,92 @@ class _FileManagerState extends State<FileManager> {
     size: 16,
     color: PColors.primaryColor,
   );
+
+  int _showUpdateOptionDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    showGeneralDialog(
+      context: context,
+      transitionDuration: const Duration(milliseconds: 120),
+      transitionBuilder: (context, animation, secondAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+      pageBuilder: (context, animation, secondAnimation) {
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          constraints: const BoxConstraints(maxWidth: 400, maxHeight: 300),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.updateTitle,
+                      style: const TextStyle(
+                        color: PColors.darkTextColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    _updateSelectedOption = 1;
+                  },
+                  child: Row(
+                    spacing: 16,
+                    children: [
+                      Image.asset(
+                        'assets/images/manager/update-buffer.png',
+                        width: 28,
+                        height: 28,
+                        color: PColors.roseRed,
+                      ),
+                      Text(
+                        l10n.updateToBuffer,
+                        style: const TextStyle(color: PColors.roseRed),
+                      ),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    _updateSelectedOption = 2;
+                  },
+                  child: Row(
+                    spacing: 16,
+                    children: [
+                      Image.asset(
+                        'assets/images/manager/update-version.png',
+                        width: 28,
+                        height: 28,
+                        color: PColors.lightGreen,
+                      ),
+                      Text(
+                        l10n.updateToVersion,
+                        style: const TextStyle(color: PColors.lightGreen),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return 0;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -503,7 +591,10 @@ class _FileManagerState extends State<FileManager> {
               height: 40,
               child: CircleLoadingButton(
                 enableFaild: true,
-                onPressed: _browser.upload,
+                onPressed: () async {
+                  _showUpdateOptionDialog(context);
+                  _browser.upload();
+                },
                 child: Image.asset(
                   'assets/images/manager/upload.png',
                   width: 30,

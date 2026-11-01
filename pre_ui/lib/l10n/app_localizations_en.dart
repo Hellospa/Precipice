@@ -165,4 +165,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorUnknown =>
       'Network error, please try again later or contact the administrator.';
+
+  @override
+  String get updateTitle => 'Upload Update';
+
+  @override
+  String get updateToBuffer => 'Upload to Buffer';
+
+  @override
+  String get updateToBufferTip =>
+      'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.';
+
+  @override
+  String get updateToVersion => 'Upload to Version';
+
+  @override
+  String get updateToVersionTip =>
+      'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.';
 }

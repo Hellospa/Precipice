@@ -385,6 +385,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Network error, please try again later or contact the administrator.'**
   String get errorUnknown;
+
+  /// No description provided for @updateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Update'**
+  String get updateTitle;
+
+  /// No description provided for @updateToBuffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to Buffer'**
+  String get updateToBuffer;
+
+  /// No description provided for @updateToBufferTip.
+  ///
+  /// In en, this message translates to:
+  /// **'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.'**
+  String get updateToBufferTip;
+
+  /// No description provided for @updateToVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload to Version'**
+  String get updateToVersion;
+
+  /// No description provided for @updateToVersionTip.
+  ///
+  /// In en, this message translates to:
+  /// **'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.'**
+  String get updateToVersionTip;
 }
 
 class _AppLocalizationsDelegate

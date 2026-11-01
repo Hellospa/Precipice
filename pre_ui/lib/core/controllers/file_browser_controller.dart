@@ -279,7 +279,11 @@ class FileBrowserController extends ChangeNotifier {
 
   /// 上传当前所有 pending 任务；失败时抛异常让按钮显示失败态。
   Future<void> upload() async {
-    final tasks = optimizeTasks(fileTasks.getHistory());
+    final tasks1 = fileTasks.getHistory();
+    if (tasks1.isEmpty) {
+      return;
+    }
+    final tasks = optimizeTasks(tasks1);
     try {
       await _repository.update(tasks, version: _currentVersion);
     } on ApiException catch (error) {

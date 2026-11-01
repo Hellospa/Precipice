@@ -159,4 +159,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorUnknown => '网络错误，请稍后重试或联系管理员。';
+
+  @override
+  String get updateTitle => '上传更新';
+
+  @override
+  String get updateToBuffer => '上传至缓冲区';
+
+  @override
+  String get updateToBufferTip => '上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。';
+
+  @override
+  String get updateToVersion => '上传至版本';
+
+  @override
+  String get updateToVersionTip => '上传至版本后，客户端会立即同步文件，发布后会生成一个版本。';
 }

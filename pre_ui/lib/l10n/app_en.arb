@@ -81,5 +81,11 @@
   "errorBadRequest": "Bad request, please check your request parameters. You can also contact the devs.",
   "errorUnauthorized": "Unauthorized, please log in again.",
   "errorAlreadyAuthenticated": "This session is already authenticated.",
-  "errorUnknown": "Network error, please try again later or contact the administrator."
+  "errorUnknown": "Network error, please try again later or contact the administrator.",
+
+  "updateTitle": "Upload Update",
+  "updateToBuffer": "Upload to Buffer",
+  "updateToBufferTip": "After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.",
+  "updateToVersion": "Upload to Version",
+  "updateToVersionTip": "After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing."
 }

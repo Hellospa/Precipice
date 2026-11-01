@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show BrowserContextMenu;
 import 'package:pre_ui/core/i18n/locale_controller.dart';
 import 'package:pre_ui/core/storage/app_preferences.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
+import 'package:pre_ui/login/login.dart';
 import 'package:pre_ui/manager/manager.dart';
 import 'package:pre_ui/manager/manager_background.dart';
 import 'package:pre_ui/utils/drag_service.dart';
@@ -39,10 +40,12 @@ class MyApp extends StatelessWidget {
             fontFamily: 'HarmonyOS_Sans',
             colorScheme: ColorScheme.light(primary: PColors.primaryColor),
           ),
-          home: Scaffold(
-            // body: FileManager()
-            body: Manager(),
-          ),
+          debugShowCheckedModeBanner: false,
+          routes: {
+            '/login': (context) => const LoginPage(),
+            '/manager': (context) => const Manager(),
+          },
+          initialRoute: '/login',
         );
       },
     );
