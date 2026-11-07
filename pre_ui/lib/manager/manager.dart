@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pre_ui/core/controllers/buffer_controller.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
 import 'package:pre_ui/core/controllers/version_controller.dart';
 import 'package:pre_ui/core/storage/manager_store.dart';
@@ -19,11 +20,13 @@ class Manager extends StatefulWidget {
 class _ManagerState extends State<Manager> {
   late final VersionController _versionController;
   late final FileBrowserController _fileBrowser;
+  late final BufferController _bufferController;
 
   @override
   void initState() {
     super.initState();
     _fileBrowser = FileBrowserController();
+    _bufferController = BufferController();
     _versionController = VersionController();
     _versionController.addListener(_onVersionSelectionChanged);
     DragService.instance.dragging.addListener(_onFilesDropped);
@@ -71,13 +74,14 @@ class _ManagerState extends State<Manager> {
   }
 
   /// 选中版本变化（用户点击 / 无缓存时的默认选中）都走这里，
-  /// `setVersion` 内部会写回 prefs 并刷新文件列表。
+  /// `setVersion` 内部会写回 prefs 并刷新文件列表；缓冲区也跟着切到该版本。
   void _onVersionSelectionChanged() {
     final selected = _versionController.selectedVersion;
     if (selected == null || selected.isEmpty) {
       return;
     }
     _fileBrowser.setVersion(selected);
+    _bufferController.refresh(selected);
   }
 
   @override
@@ -86,6 +90,7 @@ class _ManagerState extends State<Manager> {
     DragService.instance.dragging.removeListener(_onFilesDropped);
     _versionController.dispose();
     _fileBrowser.dispose();
+    _bufferController.dispose();
     super.dispose();
   }
 
@@ -100,7 +105,13 @@ class _ManagerState extends State<Manager> {
           ManagerBackground(),
           Row(
             children: [
-              Expanded(flex: 5, child: FileManager(controller: _fileBrowser)),
+              Expanded(
+                flex: 5,
+                child: FileManager(
+                  controller: _fileBrowser,
+                  bufferController: _bufferController,
+                ),
+              ),
               Expanded(
                 flex: 2,
                 child: VersionPanel(
@@ -114,7 +125,9 @@ class _ManagerState extends State<Manager> {
           ValueListenableBuilder(
             valueListenable: DragService.instance.dragging,
             builder: (_, dragging, _) {
-              return dragging.dragging ? DropOverlay() : const SizedBox.shrink();
+              return dragging.dragging
+                  ? DropOverlay()
+                  : const SizedBox.shrink();
             },
           ),
         ],

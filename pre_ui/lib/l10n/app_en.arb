@@ -86,6 +86,74 @@
   "updateTitle": "Upload Update",
   "updateToBuffer": "Upload to Buffer",
   "updateToBufferTip": "After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.",
+  "updateToBufferSuccess": "Uploaded to the buffer. Clients will sync it after it is published to a version.",
   "updateToVersion": "Upload to Version",
-  "updateToVersionTip": "After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing."
+  "updateToVersionTip": "After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.",
+  "updateToVersionSuccess": "Uploaded to the version. Clients will sync the files immediately.",
+
+  "bufferTitle": "Buffer",
+  "bufferVersion": "Version {version}",
+  "@bufferVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferPendingCount": "{count} pending",
+  "@bufferPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferEmpty": "No pending changes for this version.",
+  "bufferPublish": "Publish",
+  "bufferDiscard": "Discard",
+  "bufferPublishTitle": "Publish to version",
+  "bufferPublishMessage": "This will write {count} changes into version {version}. Clients will sync immediately.",
+  "@bufferPublishMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferDiscardTitle": "Discard buffered changes",
+  "bufferDiscardMessage": "This will discard {count} unpublished changes. This cannot be undone.",
+  "@bufferDiscardMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferPublishSuccess": "Published {count} changes to version {version}.",
+  "@bufferPublishSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferDiscardSuccess": "Discarded {count} buffered changes.",
+  "@bufferDiscardSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferOperationAdd": "Add",
+  "bufferOperationModify": "Modify",
+  "bufferOperationDelete": "Delete",
+  "bufferOperationRename": "Rename",
+  "bufferOperationChangeSyncMode": "Sync mode"
 }

@@ -13,6 +13,7 @@ class _FakeRepository extends FileRepository {
 
   List<ElementData> listing;
   List<FileTask> uploaded = [];
+  List<FileTask> buffered = [];
 
   @override
   Future<List<ElementData>> list({
@@ -35,6 +36,11 @@ class _FakeRepository extends FileRepository {
           if (entry.name != name) entry,
       ];
     }
+  }
+
+  @override
+  Future<void> updateToBuffer(List<FileTask> tasks, {String? version}) async {
+    buffered = tasks;
   }
 }
 
@@ -109,7 +115,9 @@ void main() {
   test('新增的文件进入列表，撤销后消失', () async {
     await controller.reload();
 
-    controller.addFiles([('new.jar', Uint8List.fromList([1, 2, 3]))]);
+    controller.addFiles([
+      ('new.jar', Uint8List.fromList([1, 2, 3])),
+    ]);
     expect(_names(controller), ['mods', 'a.jar', 'new.jar']);
 
     controller.undo();
@@ -147,7 +155,9 @@ void main() {
   test('上传前归并：新增同名文件后又删除，只发一条删除', () async {
     await controller.reload();
 
-    controller.addFiles([('a.jar', Uint8List.fromList([9, 9]))]);
+    controller.addFiles([
+      ('a.jar', Uint8List.fromList([9, 9])),
+    ]);
     controller.deleteEntry('a.jar');
     await controller.upload();
 
@@ -165,5 +175,28 @@ void main() {
       FileTaskType.changeSyncMode,
       FileTaskType.delete,
     ]);
+  });
+
+  test('上传到缓冲区不写版本，提交后清空本地任务', () async {
+    await controller.reload();
+    controller.deleteEntry('a.jar');
+
+    final uploaded = await controller.uploadToBuffer();
+
+    expect(uploaded, isTrue);
+    // 只发了缓冲区，没有直接写版本。
+    expect(repository.buffered.length, 1);
+    expect(repository.buffered.single.path, 'a.jar');
+    expect(repository.uploaded, isEmpty);
+    // 任务已交给服务端暂存：本地队列清空，列表回到版本内容（a.jar 还在）。
+    expect(controller.fileTasks.items, isEmpty);
+    expect(_names(controller), ['mods', 'a.jar']);
+  });
+
+  test('没有待上传任务时 uploadToBuffer 返回 false', () async {
+    await controller.reload();
+
+    expect(await controller.uploadToBuffer(), isFalse);
+    expect(repository.buffered, isEmpty);
   });
 }

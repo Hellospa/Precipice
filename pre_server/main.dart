@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/buffer_store.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/server_logger.dart';
 import 'package:pre_server/sync.dart';
@@ -23,6 +24,8 @@ bool _shuttingDown = false;
 Future<void> init(InternetAddress address, int port) async {
   IndexerDatabase indexer;
   final blobStore = BlobStore('base');
+  // 上传缓冲区：和版本索引同目录，里面只有“还没发布到版本”的任务。
+  final bufferStore = BufferStore('base')..open();
   final config = loadConfig();
   if (!checkBaseInitialized()) {
     indexer = IndexerDatabase('base')..init();
@@ -44,6 +47,7 @@ Future<void> init(InternetAddress address, int port) async {
   globalContext
     ..config = config
     ..addData('blob', blobStore)
+    ..addData('buffer', bufferStore)
     ..addData('indexer', indexer);
   serverLogger.log('server initialized on port $port');
   _watchSignals();
@@ -150,7 +154,6 @@ String? _bearerOf(HttpRequest request) {
 /// 关闭钩子：pcli 执行 exit（或 Ctrl+C）时，服务器会先运行这里的代码，
 /// 然后关闭 HTTP 服务并退出进程。需要收尾的逻辑写在这里。
 Future<void> onShutdown(ServerContext context) async {
-  // 示例清理逻辑，按需修改/补充：
   // 1. 保存版本树记录并关闭索引数据库。
   //    写盘形状交给 IndexerDatabase（读写的唯一实现），这里不再自己拼 JSON——
   //    以前这里写裸数组，而加载端要求 {versions, current}，关服一次就把 current 弄丢。
@@ -160,9 +163,13 @@ Future<void> onShutdown(ServerContext context) async {
     indexer.close();
   }
 
-  // 2. 刷新并关闭日志文件。
+  // 2. 关闭上传缓冲区（未发布的改动留在 buffer.db 里，下次启动还能继续发布）。
+  final buffer = context.data['buffer'] as BufferStore?;
+  buffer?.close();
+
+  // 3. 刷新并关闭日志文件。
   serverLogger.close();
-  // 3. 保存状态、释放其他资源等...
+  // 4. 保存状态、释放其他资源等...
   print('[server] shutdown hook finished');
 }
 

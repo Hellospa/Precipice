@@ -27,6 +27,10 @@
 /// | `POST /login` | `login` | `password` | `{token}` |
 /// | `POST /api/finder` | `list` | `version?` `path` | `{version, path, defaultSyncMode, elements[]}` |
 /// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}` |
+/// | `POST /api/buffer` | `update` | `version?` `tasks` | `{version, pending}` |
+/// | `POST /api/buffer` | `list` | `version?` | `{buffers[]}` |
+/// | `POST /api/buffer` | `publish` | `version?` | `{version, applied}` |
+/// | `POST /api/buffer` | `discard` | `version?` | `{version, discarded}` |
 /// | `POST /api/version` | `list` | — | `{versions[]}` |
 /// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
 /// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
@@ -34,6 +38,22 @@
 /// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
 /// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
 /// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
+///
+/// ## 上传缓冲区（`/api/buffer`）
+///
+/// `update` 只把任务记进服务端的缓冲区，**不动任何版本快照**：`/api/finder` 的
+/// `list` 与 `/download/*` 都看不到它们，客户端自然不会同步。
+/// `publish` 再把缓冲区里的任务应用到一个版本（效果等价于直接调用
+/// `/api/finder` 的 `update`），之后客户端对比时才看得到这些改动。
+///
+/// `list` 的 `buffers[]` 每项是
+/// `{version, pending, updatedAt, tasks[]}`，`tasks[]` 每项是
+/// `{path, operation, name?, syncMode?}`：`operation` 沿用 `FileTaskType` 的名字
+/// （`add` / `modify` / `delete` / `rename` / `changeSyncMode`），
+/// `rename` 的 `name` 是新名字，`changeSyncMode` 的 `syncMode` 是目标模式。
+///
+/// 同一路径的多次上传按「最后一次为准」归并，所以反复上传同一批文件不会让
+/// 缓冲区膨胀；`discard` 直接丢弃某个版本的缓冲区。
 ///
 /// ## 对比结果（`diff` / `download_compare`）的形状
 ///
@@ -86,6 +106,7 @@ abstract final class WireEndpoint {
   static const String api = '/api';
   static const String finder = '/api/finder';
   static const String version = '/api/version';
+  static const String buffer = '/api/buffer';
   static const String download = '/download';
   static const String downloadVersion = '/download/version';
   static const String downloadList = '/download/list';
@@ -108,6 +129,22 @@ abstract final class WireKey {
   static const String path = 'path';
   static const String paths = 'paths';
   static const String tasks = 'tasks';
+
+  /// 缓冲区：还没发布的任务数（`update` / `list`）。
+  static const String pending = 'pending';
+
+  /// 缓冲区：记录最近一次上传的时间（`list`）。
+  static const String updatedAt = 'updatedAt';
+
+  /// 缓冲区：`list` 返回的记录数组。
+  static const String buffers = 'buffers';
+
+  /// 缓冲区：`publish` 实际应用的任务数。
+  static const String applied = 'applied';
+
+  /// 缓冲区：`discard` 丢弃的任务数。
+  static const String discarded = 'discarded';
+
   static const String elements = 'elements';
   static const String name = 'name';
   static const String isDirectory = 'isDirectory';
@@ -144,6 +181,13 @@ abstract final class WireCommand {
   static const String login = 'login';
   static const String fileList = 'list';
   static const String fileUpdate = 'update';
+
+  /// `/api/buffer` 的命令：追加任务、查看缓冲区、发布到版本、丢弃。
+  static const String bufferUpdate = 'update';
+  static const String bufferList = 'list';
+  static const String bufferPublish = 'publish';
+  static const String bufferDiscard = 'discard';
+
   static const String versionList = 'list';
   static const String versionCopyToBase = 'copy_to_base';
   static const String versionPushToMcServer = 'push_to_mc_server';

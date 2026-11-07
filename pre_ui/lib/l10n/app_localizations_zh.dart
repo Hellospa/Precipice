@@ -170,8 +170,77 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateToBufferTip => '上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。';
 
   @override
+  String get updateToBufferSuccess => '已上传至缓冲区，发布至版本后客户端才会同步。';
+
+  @override
   String get updateToVersion => '上传至版本';
 
   @override
   String get updateToVersionTip => '上传至版本后，客户端会立即同步文件，发布后会生成一个版本。';
+
+  @override
+  String get updateToVersionSuccess => '已上传至版本，客户端会立即同步。';
+
+  @override
+  String get bufferTitle => '缓冲区';
+
+  @override
+  String bufferVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String bufferPendingCount(int count) {
+    return '$count 项待发布';
+  }
+
+  @override
+  String get bufferEmpty => '当前版本没有待发布的改动。';
+
+  @override
+  String get bufferPublish => '发布';
+
+  @override
+  String get bufferDiscard => '丢弃';
+
+  @override
+  String get bufferPublishTitle => '发布到版本';
+
+  @override
+  String bufferPublishMessage(int count, String version) {
+    return '将把 $count 项改动写入版本 $version，客户端会立即同步。';
+  }
+
+  @override
+  String get bufferDiscardTitle => '丢弃缓冲改动';
+
+  @override
+  String bufferDiscardMessage(int count) {
+    return '将丢弃 $count 项还没发布的改动，且无法恢复。';
+  }
+
+  @override
+  String bufferPublishSuccess(int count, String version) {
+    return '已把 $count 项改动发布到版本 $version。';
+  }
+
+  @override
+  String bufferDiscardSuccess(int count) {
+    return '已丢弃 $count 项缓冲改动。';
+  }
+
+  @override
+  String get bufferOperationAdd => '新增';
+
+  @override
+  String get bufferOperationModify => '修改';
+
+  @override
+  String get bufferOperationDelete => '删除';
+
+  @override
+  String get bufferOperationRename => '重命名';
+
+  @override
+  String get bufferOperationChangeSyncMode => '同步模式';
 }

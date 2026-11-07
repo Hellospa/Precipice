@@ -277,11 +277,13 @@ class FileBrowserController extends ChangeNotifier {
     _rebuild();
   }
 
-  /// 上传当前所有 pending 任务；失败时抛异常让按钮显示失败态。
-  Future<void> upload() async {
+  /// 上传当前所有 pending 任务；失败时抛异常让调用方处理。
+  ///
+  /// 返回是否真的提交了任务（没有 pending 任务时直接返回 false）。
+  Future<bool> upload() async {
     final tasks1 = fileTasks.getHistory();
     if (tasks1.isEmpty) {
-      return;
+      return false;
     }
     final tasks = optimizeTasks(tasks1);
     try {
@@ -296,6 +298,32 @@ class FileBrowserController extends ChangeNotifier {
     fileTasks.clearFrom(0);
     _rebuild();
     await reload();
+    return true;
+  }
+
+  /// 把当前 pending 任务上传到服务端缓冲区。
+  ///
+  /// 缓冲区不是版本：`list` / `download` 都看不到里面的内容，客户端也不会同步，
+  /// 要等缓冲区发布到版本后才生效。任务已经交给服务端暂存，所以这里清空本地
+  /// 队列并刷新列表——这些改动之后从「缓冲区」面板查看/发布，不再算本地待上传。
+  ///
+  /// 返回是否真的提交了任务。
+  Future<bool> uploadToBuffer() async {
+    final tasks1 = fileTasks.getHistory();
+    if (tasks1.isEmpty) {
+      return false;
+    }
+    final tasks = optimizeTasks(tasks1);
+    try {
+      await _repository.updateToBuffer(tasks, version: _currentVersion);
+    } on ApiException catch (error) {
+      MsgStackData().pushError(error);
+      rethrow;
+    }
+    fileTasks.clearFrom(0);
+    _rebuild();
+    await reload();
+    return true;
   }
 
   void _refreshUiFiles() {

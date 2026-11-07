@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.'**
   String get updateToBufferTip;
 
+  /// No description provided for @updateToBufferSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded to the buffer. Clients will sync it after it is published to a version.'**
+  String get updateToBufferSuccess;
+
   /// No description provided for @updateToVersion.
   ///
   /// In en, this message translates to:
@@ -415,6 +421,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.'**
   String get updateToVersionTip;
+
+  /// No description provided for @updateToVersionSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded to the version. Clients will sync the files immediately.'**
+  String get updateToVersionSuccess;
+
+  /// No description provided for @bufferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Buffer'**
+  String get bufferTitle;
+
+  /// No description provided for @bufferVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String bufferVersion(String version);
+
+  /// No description provided for @bufferPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending'**
+  String bufferPendingCount(int count);
+
+  /// No description provided for @bufferEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending changes for this version.'**
+  String get bufferEmpty;
+
+  /// No description provided for @bufferPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get bufferPublish;
+
+  /// No description provided for @bufferDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get bufferDiscard;
+
+  /// No description provided for @bufferPublishTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish to version'**
+  String get bufferPublishTitle;
+
+  /// No description provided for @bufferPublishMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will write {count} changes into version {version}. Clients will sync immediately.'**
+  String bufferPublishMessage(int count, String version);
+
+  /// No description provided for @bufferDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard buffered changes'**
+  String get bufferDiscardTitle;
+
+  /// No description provided for @bufferDiscardMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will discard {count} unpublished changes. This cannot be undone.'**
+  String bufferDiscardMessage(int count);
+
+  /// No description provided for @bufferPublishSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Published {count} changes to version {version}.'**
+  String bufferPublishSuccess(int count, String version);
+
+  /// No description provided for @bufferDiscardSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Discarded {count} buffered changes.'**
+  String bufferDiscardSuccess(int count);
+
+  /// No description provided for @bufferOperationAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get bufferOperationAdd;
+
+  /// No description provided for @bufferOperationModify.
+  ///
+  /// In en, this message translates to:
+  /// **'Modify'**
+  String get bufferOperationModify;
+
+  /// No description provided for @bufferOperationDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bufferOperationDelete;
+
+  /// No description provided for @bufferOperationRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get bufferOperationRename;
+
+  /// No description provided for @bufferOperationChangeSyncMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync mode'**
+  String get bufferOperationChangeSyncMode;
 }
 
 class _AppLocalizationsDelegate

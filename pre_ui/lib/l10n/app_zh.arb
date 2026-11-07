@@ -58,6 +58,74 @@
   "updateTitle": "上传更新",
   "updateToBuffer": "上传至缓冲区",
   "updateToBufferTip": "上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。",
+  "updateToBufferSuccess": "已上传至缓冲区，发布至版本后客户端才会同步。",
   "updateToVersion": "上传至版本",
-  "updateToVersionTip": "上传至版本后，客户端会立即同步文件，发布后会生成一个版本。"
+  "updateToVersionTip": "上传至版本后，客户端会立即同步文件，发布后会生成一个版本。",
+  "updateToVersionSuccess": "已上传至版本，客户端会立即同步。",
+
+  "bufferTitle": "缓冲区",
+  "bufferVersion": "版本 {version}",
+  "@bufferVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferPendingCount": "{count} 项待发布",
+  "@bufferPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferEmpty": "当前版本没有待发布的改动。",
+  "bufferPublish": "发布",
+  "bufferDiscard": "丢弃",
+  "bufferPublishTitle": "发布到版本",
+  "bufferPublishMessage": "将把 {count} 项改动写入版本 {version}，客户端会立即同步。",
+  "@bufferPublishMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferDiscardTitle": "丢弃缓冲改动",
+  "bufferDiscardMessage": "将丢弃 {count} 项还没发布的改动，且无法恢复。",
+  "@bufferDiscardMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferPublishSuccess": "已把 {count} 项改动发布到版本 {version}。",
+  "@bufferPublishSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "bufferDiscardSuccess": "已丢弃 {count} 项缓冲改动。",
+  "@bufferDiscardSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bufferOperationAdd": "新增",
+  "bufferOperationModify": "修改",
+  "bufferOperationDelete": "删除",
+  "bufferOperationRename": "重命名",
+  "bufferOperationChangeSyncMode": "同步模式"
 }

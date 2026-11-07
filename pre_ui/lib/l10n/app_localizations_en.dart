@@ -177,9 +177,80 @@ class AppLocalizationsEn extends AppLocalizations {
       'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.';
 
   @override
+  String get updateToBufferSuccess =>
+      'Uploaded to the buffer. Clients will sync it after it is published to a version.';
+
+  @override
   String get updateToVersion => 'Upload to Version';
 
   @override
   String get updateToVersionTip =>
       'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.';
+
+  @override
+  String get updateToVersionSuccess =>
+      'Uploaded to the version. Clients will sync the files immediately.';
+
+  @override
+  String get bufferTitle => 'Buffer';
+
+  @override
+  String bufferVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String bufferPendingCount(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String get bufferEmpty => 'No pending changes for this version.';
+
+  @override
+  String get bufferPublish => 'Publish';
+
+  @override
+  String get bufferDiscard => 'Discard';
+
+  @override
+  String get bufferPublishTitle => 'Publish to version';
+
+  @override
+  String bufferPublishMessage(int count, String version) {
+    return 'This will write $count changes into version $version. Clients will sync immediately.';
+  }
+
+  @override
+  String get bufferDiscardTitle => 'Discard buffered changes';
+
+  @override
+  String bufferDiscardMessage(int count) {
+    return 'This will discard $count unpublished changes. This cannot be undone.';
+  }
+
+  @override
+  String bufferPublishSuccess(int count, String version) {
+    return 'Published $count changes to version $version.';
+  }
+
+  @override
+  String bufferDiscardSuccess(int count) {
+    return 'Discarded $count buffered changes.';
+  }
+
+  @override
+  String get bufferOperationAdd => 'Add';
+
+  @override
+  String get bufferOperationModify => 'Modify';
+
+  @override
+  String get bufferOperationDelete => 'Delete';
+
+  @override
+  String get bufferOperationRename => 'Rename';
+
+  @override
+  String get bufferOperationChangeSyncMode => 'Sync mode';
 }

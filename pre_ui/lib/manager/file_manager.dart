@@ -1,20 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pre_ui/core/controllers/buffer_controller.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
 import 'package:pre_ui/core/models/element_data.dart';
 import 'package:pre_ui/core/utils/virtual_path.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
+import 'package:pre_ui/manager/buffer_dialog.dart';
 import 'package:pre_ui/manager/file.dart';
 import 'package:pre_ui/manager/tile_context_menu.dart';
+import 'package:pre_ui/manager/update_option_dialog.dart';
 import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/standrand_widgets.dart';
 import 'package:share/share.dart';
 
 class FileManager extends StatefulWidget {
-  const FileManager({super.key, required this.controller});
+  const FileManager({
+    super.key,
+    required this.controller,
+    required this.bufferController,
+  });
 
   /// 由 Manager 持有，方便版本切换时驱动文件列表刷新。
   final FileBrowserController controller;
+
+  /// 上传缓冲区状态（当前版本还没发布到版本的改动）。
+  final BufferController bufferController;
 
   @override
   _FileManagerState createState() => _FileManagerState();
@@ -32,9 +42,8 @@ class _FileManagerState extends State<FileManager> {
   String? _lastDirectory;
   bool _lastSearchMode = false;
 
-  int _updateSelectedOption = 0;
-
   FileBrowserController get _browser => widget.controller;
+  BufferController get _buffer => widget.bufferController;
 
   @override
   void initState() {
@@ -222,6 +231,18 @@ class _FileManagerState extends State<FileManager> {
     MsgStackData().push(MessageType.info, l10n.tileMenuCopied);
   }
 
+  /// 打开缓冲区面板；发布成功后版本内容变了，文件列表要重新拉一次。
+  Future<void> _showBufferDialog() async {
+    final published = await showBufferDialog(
+      context,
+      buffer: _buffer,
+      version: _browser.currentVersion,
+    );
+    if (published == true && mounted) {
+      await _browser.reload();
+    }
+  }
+
   Widget _syncModeDot(SyncMode mode) {
     return Container(
       width: 10,
@@ -242,92 +263,6 @@ class _FileManagerState extends State<FileManager> {
     size: 16,
     color: PColors.primaryColor,
   );
-
-  int _showUpdateOptionDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    showGeneralDialog(
-      context: context,
-      transitionDuration: const Duration(milliseconds: 120),
-      transitionBuilder: (context, animation, secondAnimation, child) {
-        return FadeTransition(opacity: animation, child: child);
-      },
-      pageBuilder: (context, animation, secondAnimation) {
-        return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          constraints: const BoxConstraints(maxWidth: 400, maxHeight: 300),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 24,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      l10n.updateTitle,
-                      style: const TextStyle(
-                        color: PColors.darkTextColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    _updateSelectedOption = 1;
-                  },
-                  child: Row(
-                    spacing: 16,
-                    children: [
-                      Image.asset(
-                        'assets/images/manager/update-buffer.png',
-                        width: 28,
-                        height: 28,
-                        color: PColors.roseRed,
-                      ),
-                      Text(
-                        l10n.updateToBuffer,
-                        style: const TextStyle(color: PColors.roseRed),
-                      ),
-                    ],
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    _updateSelectedOption = 2;
-                  },
-                  child: Row(
-                    spacing: 16,
-                    children: [
-                      Image.asset(
-                        'assets/images/manager/update-version.png',
-                        width: 28,
-                        height: 28,
-                        color: PColors.lightGreen,
-                      ),
-                      Text(
-                        l10n.updateToVersion,
-                        style: const TextStyle(color: PColors.lightGreen),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    return 0;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -581,26 +516,44 @@ class _FileManagerState extends State<FileManager> {
                 'assets/images/manager/refresh.png',
                 width: 30,
                 height: 30,
+                color: PColors.primaryColor,
               ),
             ),
           ),
           _toolbarTooltip(
             l10n.managerToolUpload,
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: CircleLoadingButton(
-                enableFaild: true,
-                onPressed: () async {
-                  _showUpdateOptionDialog(context);
-                  _browser.upload();
-                },
-                child: Image.asset(
-                  'assets/images/manager/upload.png',
-                  width: 30,
-                  height: 30,
-                ),
+            PrecipiceIconButton(
+              onPressed: () => showUpdateOptionDialog(
+                context,
+                controller: _browser,
+                bufferController: _buffer,
               ),
+              child: Image.asset(
+                'assets/images/manager/upload.png',
+                width: 30,
+                height: 30,
+                color: PColors.primaryColor,
+              ),
+            ),
+          ),
+          _toolbarTooltip(
+            l10n.bufferTitle,
+            ListenableBuilder(
+              listenable: _buffer,
+              builder: (context, _) {
+                return Badge.count(
+                  count: _buffer.pending,
+                  isLabelVisible: _buffer.hasPending,
+                  child: PrecipiceIconButton(
+                    onPressed: _showBufferDialog,
+                    child: Icon(
+                      Icons.inbox_rounded,
+                      size: 24,
+                      color: PColors.primaryColor,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           _toolbarTooltip(
@@ -611,6 +564,7 @@ class _FileManagerState extends State<FileManager> {
                 'assets/images/manager/undo.png',
                 width: 30,
                 height: 30,
+                color: PColors.primaryColor,
               ),
             ),
           ),
@@ -622,6 +576,7 @@ class _FileManagerState extends State<FileManager> {
                 'assets/images/manager/redo.png',
                 width: 30,
                 height: 30,
+                color: PColors.primaryColor,
               ),
             ),
           ),
