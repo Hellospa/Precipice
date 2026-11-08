@@ -1,3 +1,4 @@
 .github/
 pre_server/logs/
 pre_server/CLI/pcli.exe
+pre_server/public/
