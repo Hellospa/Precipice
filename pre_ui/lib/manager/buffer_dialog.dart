@@ -16,14 +16,14 @@ const Color _subtleTextColor = Color(0xFF8A9AA3);
 
 /// 打开缓冲区面板。
 ///
-/// 返回值 `true` 表示这次操作把缓冲内容发布进了版本，调用方需要重新拉文件列表；
-/// `false`/`null` 表示只是查看或丢弃，版本内容没有变化。
-Future<bool?> showBufferDialog(
+/// 返回值是发布成功时服务端新建的**版本名**：调用方要跟着切到新版本并刷新
+/// 版本树；`null` 表示只是查看或丢弃，版本内容没有变化。
+Future<String?> showBufferDialog(
   BuildContext context, {
   required BufferController buffer,
   required String version,
 }) {
-  return showGeneralDialog<bool>(
+  return showGeneralDialog<String>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -77,9 +77,9 @@ class _BufferDialogState extends State<BufferDialog> {
       return;
     }
 
-    final int applied;
+    final ({int applied, String version}) result;
     try {
-      applied = await buffer.publish();
+      result = await buffer.publish();
     } catch (_) {
       // 具体错误已由 BufferController 统一弹提示，面板留在原地。
       return;
@@ -89,9 +89,9 @@ class _BufferDialogState extends State<BufferDialog> {
     }
     MsgStackData().push(
       MessageType.info,
-      l10n.bufferPublishSuccess(applied, widget.version),
+      l10n.bufferPublishSuccess(result.applied, result.version),
     );
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop(result.version);
   }
 
   Future<void> _discard(AppLocalizations l10n) async {
@@ -117,7 +117,7 @@ class _BufferDialogState extends State<BufferDialog> {
       return;
     }
     MsgStackData().push(MessageType.info, l10n.bufferDiscardSuccess(count));
-    Navigator.of(context).pop(false);
+    Navigator.of(context).pop();
   }
 
   Future<bool?> _confirm({
@@ -225,9 +225,7 @@ class _BufferDialogState extends State<BufferDialog> {
           ),
         IconButton(
           icon: const Icon(Icons.close_rounded),
-          onPressed: buffer.busy
-              ? null
-              : () => Navigator.of(context).pop(false),
+          onPressed: buffer.busy ? null : () => Navigator.of(context).pop(),
         ),
       ],
     );
@@ -312,7 +310,7 @@ class _BufferDialogState extends State<BufferDialog> {
     if (!buffer.hasPending) {
       return [
         TextButton(
-          onPressed: disabled ? null : () => Navigator.of(context).pop(false),
+          onPressed: disabled ? null : () => Navigator.of(context).pop(),
           child: Text(MaterialLocalizations.of(context).closeButtonLabel),
         ),
       ];

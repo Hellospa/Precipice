@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:pre_ui/l10n/app_localizations.dart';
+import 'package:pre_ui/manager/tile_context_menu.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 import 'package:share/share.dart';
 
@@ -175,14 +177,51 @@ class VersionTreeLayout {
   }
 }
 
+/// 版本树里的子树：从 [version] 开始，连同它派生出来的所有版本。
+///
+/// [version] 不在 [versions] 里时返回空列表；`childVersions` 指向不存在
+/// 版本的项会被忽略，循环引用由去重挡住。
+List<String> collectVersionSubtree(List<VersionData> versions, String version) {
+  final byName = {for (final node in versions) node.version: node};
+  if (!byName.containsKey(version)) {
+    return const [];
+  }
+  final result = <String>[];
+  void visit(String name) {
+    final node = byName[name];
+    if (node == null || result.contains(name)) {
+      return;
+    }
+    result.add(name);
+    for (final child in node.childVersions) {
+      visit(child);
+    }
+  }
+
+  visit(version);
+  return result;
+}
+
 /// git 风格的版本树小部件。
 ///
 /// 白色背景 + 灰色点阵；分支用不同颜色，悬停节点显示版本信息
 /// （淡入淡出），滚轮上下滚动浏览。
+///
+/// [currentVersion] 是服务端当前正在运行的版本，对应节点旁边会带一枚
+/// “运行中”标签；它和 [selectedVersion]（用户选中的版本）是两件事，
+/// 二者可以同时出现在同一个节点上。
 class VersionView extends StatefulWidget {
   final List<VersionData> versions;
   final String? selectedVersion;
+  final String? currentVersion;
   final ValueChanged<String>? onSelect;
+
+  /// 右键菜单：把该版本设为服务端的运行版本。
+  final ValueChanged<String>? onSetRunning;
+
+  /// 右键菜单：删除该版本以及从它派生出来的所有版本。
+  final ValueChanged<String>? onDeleteVersion;
+
   final double rowHeight;
   final double laneWidth;
 
@@ -190,7 +229,10 @@ class VersionView extends StatefulWidget {
     super.key,
     required this.versions,
     this.selectedVersion,
+    this.currentVersion,
     this.onSelect,
+    this.onSetRunning,
+    this.onDeleteVersion,
     this.rowHeight = 48,
     this.laneWidth = 56,
   });
@@ -202,6 +244,18 @@ class VersionView extends StatefulWidget {
 class _VersionViewState extends State<VersionView> {
   /// 节点外环与内部实心圆之间的间隙（逻辑像素）。
   static const double _ringGap = 1;
+
+  /// 节点的可点击 / 可悬停范围：比圆点大一圈，右键点小圆点才好瞄。
+  /// 行距 48、列距 56，放大到 26 不会压到相邻节点。
+  static const double _hitSize = 26;
+
+  /// “运行中”标签的配色：刻意不用 [_palette] 里的分支色，
+  /// 免得和某个分支长得一样、分不清哪是标记。
+  static const Color _runningColor = Color(0xFF3E8E62);
+  static const Color _runningBackground = Color(0xFFE7F4EC);
+
+  /// 标签高度（字号 10 + 上下内边距 2*2 + 描边 2），用于垂直居中。
+  static const double _runningBadgeHeight = 17;
 
   static const List<Color> _palette = [
     PColors.roseRed,
@@ -276,6 +330,8 @@ class _VersionViewState extends State<VersionView> {
                     ),
                   ),
                   for (final node in _layout.nodes) _buildNode(node),
+                  for (final node in _layout.nodes)
+                    if (_isRunning(node)) _buildRunningBadge(node),
                   if (_hoveredNode != null)
                     _buildTooltip(_hoveredNode!, canvasWidth),
                 ],
@@ -289,15 +345,16 @@ class _VersionViewState extends State<VersionView> {
 
   Widget _buildNode(VersionTreeNode node) {
     final color = _palette[node.colorIndex % _palette.length];
-    final radius = node.isBranchPoint ? 8.0 : 6.5;
+    final radius = _radiusOf(node);
     final isHovered =
         _hovered && _hoveredNode?.data.version == node.data.version;
     final isSelected = widget.selectedVersion == node.data.version;
     final ringWidth = isSelected ? 2.0 : 1.0;
     final ringColor = color;
     return Positioned(
-      left: node.center.dx - radius,
-      top: node.center.dy - radius,
+      // 命中区域比圆点大一圈：右键点小圆点很难瞄。
+      left: node.center.dx - _hitSize / 2,
+      top: node.center.dy - _hitSize / 2,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) {
@@ -312,33 +369,150 @@ class _VersionViewState extends State<VersionView> {
           });
         },
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => widget.onSelect?.call(node.data.version),
-          // 同心圆:外层描边圆环 + 内层实心圆,中间留出 [_ringGap] 的间隙。
-          // 外层底色用白色盖住分支线与阴影,保证间隙干净。
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: radius * 2,
-            height: radius * 2,
-            // Container 给子节点预留的边距已经包含 border 宽度,
-            // 所以这里再留 _ringGap 就是实际的环-圆间隙。
-            padding: const EdgeInsets.all(_ringGap),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-              border: Border.all(color: ringColor, width: ringWidth),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: isHovered || isSelected ? 0.35 : 0.18,
-                  ),
-                  blurRadius: isHovered || isSelected ? 8 : 3,
-                  offset: const Offset(0, 1),
+          // 右键：设为运行版本 / 删除这棵子树（菜单项由调用方处理确认弹窗）。
+          onSecondaryTapDown: (details) {
+            _showNodeMenu(node, details.globalPosition);
+          },
+          child: SizedBox(
+            width: _hitSize,
+            height: _hitSize,
+            child: Center(
+              // 同心圆:外层描边圆环 + 内层实心圆,中间留出 [_ringGap] 的间隙。
+              // 外层底色用白色盖住分支线与阴影,保证间隙干净。
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: radius * 2,
+                height: radius * 2,
+                // Container 给子节点预留的边距已经包含 border 宽度,
+                // 所以这里再留 _ringGap 就是实际的环-圆间隙。
+                padding: const EdgeInsets.all(_ringGap),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  border: Border.all(color: ringColor, width: ringWidth),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: isHovered || isSelected ? 0.35 : 0.18,
+                      ),
+                      blurRadius: isHovered || isSelected ? 8 : 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
-              ],
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color,
+                  ),
+                ),
+              ),
             ),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 节点半径：分支点略大，普通节点小一点。
+  static double _radiusOf(VersionTreeNode node) =>
+      node.isBranchPoint ? 8.0 : 6.5;
+
+  /// 右键菜单：版本名作标题，操作项按“是否已经在运行”挑。
+  ///
+  /// 删除项在“会把整个版本树删空”时不出现——服务端同样会拒绝这种请求，
+  /// 这里先挡一道，免得用户确认完才收到一条错误。
+  Future<void> _showNodeMenu(
+    VersionTreeNode node,
+    Offset globalPosition,
+  ) async {
+    if (widget.onSetRunning == null && widget.onDeleteVersion == null) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final version = node.data.version;
+    final isRunning = widget.currentVersion == version;
+    final subtree = collectVersionSubtree(widget.versions, version);
+    final canDelete =
+        widget.onDeleteVersion != null &&
+        subtree.isNotEmpty &&
+        subtree.length < widget.versions.length;
+
+    final actions = <TileMenuItem>[
+      if (widget.onSetRunning != null && !isRunning)
+        TileMenuItem.action(
+          l10n.versionMenuSetRunning,
+          leading: _menuIcon(Icons.play_arrow_rounded, color: _runningColor),
+          onSelected: () => widget.onSetRunning!(version),
+        ),
+      if (canDelete)
+        TileMenuItem.action(
+          l10n.versionMenuDelete,
+          leading: _menuIcon(
+            Icons.delete_outline_rounded,
+            color: PColors.roseRed,
+          ),
+          onSelected: () => widget.onDeleteVersion!(version),
+        ),
+    ];
+    if (actions.isEmpty) {
+      return;
+    }
+
+    await showTileContextMenu(context, globalPosition, [
+      TileMenuItem.header(version),
+      for (var i = 0; i < actions.length; i++) ...[
+        // 危险操作和普通操作之间留一条分割线。
+        if (i > 0) const TileMenuItem.divider(),
+        actions[i],
+      ],
+    ]);
+  }
+
+  Widget _menuIcon(IconData icon, {Color color = PColors.darkTextColor}) {
+    return Icon(icon, size: 16, color: color);
+  }
+
+  /// 该节点是不是服务端正在运行的版本。
+  bool _isRunning(VersionTreeNode node) {
+    final current = widget.currentVersion;
+    return current != null &&
+        current.isNotEmpty &&
+        current == node.data.version;
+  }
+
+  /// 真正“跑着”的那个版本，在节点右侧挂一枚标签。
+  ///
+  /// 每行只有一个节点，所以标签只会盖在相邻分支的竖线上，不会压到别的节点。
+  Widget _buildRunningBadge(VersionTreeNode node) {
+    return Positioned(
+      left: node.center.dx + _radiusOf(node) + 5,
+      top: node.center.dy - _runningBadgeHeight / 2,
+      child: IgnorePointer(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            color: _runningBackground,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _runningColor, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Text(
+            AppLocalizations.of(context).versionRunning,
+            style: const TextStyle(
+              fontSize: 10,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
+              color: _runningColor,
             ),
           ),
         ),

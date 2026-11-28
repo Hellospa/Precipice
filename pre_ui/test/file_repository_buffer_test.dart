@@ -70,13 +70,15 @@ void main() {
     expect(await repository.listBuffer(version: 'v1'), isEmpty);
   });
 
-  test('publishBuffer 返回 applied 数量', () async {
+  test('publishBuffer 返回 applied 数量和新版本名', () async {
     final client = _StubApiClient(
-      _envelope({WireKey.version: 'v1', WireKey.applied: 3}),
+      _envelope({WireKey.version: 'update-1', WireKey.applied: 3}),
     );
     final repository = FileRepository(client: client);
 
-    expect(await repository.publishBuffer(version: 'v1'), 3);
+    final result = await repository.publishBuffer(version: 'v1');
+    expect(result.applied, 3);
+    expect(result.version, 'update-1');
     expect(client.lastBody![WireKey.command], WireCommand.bufferPublish);
     expect(client.lastBody![WireKey.version], 'v1');
   });

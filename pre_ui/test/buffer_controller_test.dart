@@ -22,11 +22,13 @@ class _FakeBufferRepository extends FileRepository {
   }
 
   @override
-  Future<int> publishBuffer({String? version}) async {
+  Future<({int applied, String version})> publishBuffer({
+    String? version,
+  }) async {
     publishedVersion = version;
     final count = _tasks.length;
     _tasks = [];
-    return count;
+    return (applied: count, version: 'update-1');
   }
 
   @override
@@ -77,13 +79,16 @@ void main() {
     expect(repository.listCalls, 1);
   });
 
-  test('publish 发布当前版本，成功后缓冲区刷新为空', () async {
+  test('publish 发布当前版本，成功后切到新版本并清空缓冲区', () async {
     await controller.refresh('v1');
 
-    final applied = await controller.publish();
+    final result = await controller.publish();
 
-    expect(applied, 2);
+    expect(result.applied, 2);
+    expect(result.version, 'update-1');
     expect(repository.publishedVersion, 'v1');
+    // 缓冲区跟着切到服务端新建的版本（新版本的缓冲区是空的）。
+    expect(controller.version, 'update-1');
     expect(controller.pending, 0);
     expect(controller.busy, isFalse);
   });
@@ -99,7 +104,7 @@ void main() {
   });
 
   test('空版本 publish/discard 不调用服务端', () async {
-    expect(await controller.publish(), 0);
+    expect((await controller.publish()).applied, 0);
     expect(await controller.discard(), 0);
     expect(repository.publishedVersion, isNull);
     expect(repository.discardedVersion, isNull);

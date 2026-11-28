@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -535,7 +536,169 @@ def set_toml_array(path, key, values, indent="    "):
         handle.write(text)
 
 
-# --------------------------------------------------------------- 6. flow ---
+# ------------------------------------------------------------- 6. docker ---
+
+DOCKER_DESKTOP_URL = ("https://desktop.docker.com/win/main/amd64/"
+                      "Docker%20Desktop%20Installer.exe")
+DOCKER_MANUAL_URL = "https://docs.docker.com/engine/install/"
+DOCKER_VERSION_RE = re.compile(r"Docker version\s+(\d+)\.(\d+)\.(\d+)")
+
+
+def _docker_bin_dirs():
+    if IS_WINDOWS:
+        program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+        return [os.path.join(program_files, "Docker", "Docker", "resources", "bin")]
+    return ["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin",
+            os.path.expanduser("~/.docker/bin")]
+
+
+def find_docker():
+    """Return the docker CLI path, or None.
+
+    Docker Desktop only appends its bin directory to PATH at login, so a fresh
+    install is invisible to a process that started earlier -- check the well
+    known directories as well.
+    """
+    found = shutil.which("docker")
+    if found:
+        return found
+    for directory in _docker_bin_dirs():
+        candidate = os.path.join(directory, exe("docker"))
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def docker_version(path):
+    _, text = run([path, "--version"], timeout=60)
+    match = DOCKER_VERSION_RE.search(text)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def docker_daemon_running(path):
+    """`docker --version` works without a daemon; `docker info` does not.
+
+    "installed but Docker Desktop is not started" is the most common state on
+    Windows, and it is not the same thing as "not installed".
+    """
+    code, _ = run([path, "info", "--format", "{{.ServerVersion}}"], timeout=45)
+    return code == 0
+
+
+def check_docker():
+    """-> (path or None, ready: bool, message or None)."""
+    path = find_docker()
+    if not path:
+        return None, False, None
+
+    version = docker_version(path)
+    if version is None:
+        return path, False, "%s did not report a Docker version" % path
+
+    label = "Docker is installed. %s  (%s)" % (fmt(version), path)
+    if not docker_daemon_running(path):
+        return path, False, ("Docker is installed but the daemon is not running: %s"
+                             % path)
+    return path, True, label
+
+
+def _run_elevated(path, params):
+    """Trigger a UAC prompt and return immediately (the installer keeps running)."""
+    try:
+        import ctypes
+        result = ctypes.windll.shell32.ShellExecuteW(
+            None, "runas", path, params, None, 1)
+        return result > 32          # <= 32 means the user declined / it failed
+    except Exception:
+        return False
+
+
+def _wait_for_docker(seconds):
+    """Docker Desktop installs for several minutes; poll for the CLI."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        docker = find_docker()
+        if docker:
+            return docker
+        try:
+            time.sleep(10)
+            print(".", end="", flush=True)
+        except KeyboardInterrupt:
+            print()
+            return None
+    return None
+
+
+def _install_docker_windows():
+    winget = shutil.which("winget")
+    if winget:
+        print("       Running: winget install --id Docker.DockerDesktop -e")
+        code, text = run([winget, "install", "--id", "Docker.DockerDesktop", "-e",
+                          "--accept-package-agreements",
+                          "--accept-source-agreements"], timeout=1800)
+        docker = find_docker()
+        if docker:
+            return docker
+        print("[!] winget did not get Docker installed (exit %d)." % code)
+        for line in text.strip().splitlines()[-5:]:
+            print("       " + line)
+
+    print("       Falling back to the official installer (~595 MiB, needs admin).")
+    target = os.path.join(tempfile.gettempdir(), "DockerDesktopInstaller.exe")
+    try:
+        download(DOCKER_DESKTOP_URL, target)
+    except Exception as exc:
+        print("[x] download failed: %s" % exc)
+        return None
+
+    if not _run_elevated(target, "install --quiet --accept-license"):
+        print("[x] the installer could not be started (UAC declined?).")
+        print("    Download it manually: " + DOCKER_MANUAL_URL)
+        return None
+
+    print("       Waiting for Docker to appear (up to 5 minutes)")
+    docker = _wait_for_docker(300)
+    print()
+
+    # The installer is ~600 MiB; do not leave it behind if the install worked.
+    if docker:
+        try:
+            os.remove(target)
+        except OSError:
+            print("       Installer left at: " + target)
+    else:
+        print("       Installer kept at: " + target)
+        print("       Run it manually if the silent install did not finish.")
+    return docker
+
+
+def install_docker(assume_yes):
+    if not assume_yes and not ask("Download and install Docker now?"):
+        return None
+
+    system = platform.system().lower()
+    if IS_WINDOWS:
+        return _install_docker_windows()
+
+    if system == "darwin" and shutil.which("brew"):
+        print("       Running: brew install --cask docker")
+        code, _ = run(["brew", "install", "--cask", "docker"], timeout=1800)
+        return find_docker() if code == 0 else None
+
+    if system == "linux" and hasattr(os, "geteuid") and os.geteuid() == 0:
+        print("       Running: curl -fsSL https://get.docker.com | sh")
+        code, _ = run(["sh", "-c", "curl -fsSL https://get.docker.com | sh"],
+                      timeout=1800)
+        return find_docker() if code == 0 else None
+
+    print("       Install Docker manually, then run this script again:")
+    print("         " + DOCKER_MANUAL_URL)
+    if system == "linux":
+        print("         curl -fsSL https://get.docker.com | sudo sh")
+    return None
+
+
+# --------------------------------------------------------------- 7. flow ---
 
 def check_dart():
     """-> (path or None, message)."""
@@ -593,7 +756,16 @@ Welcome to use Precipice Server Installer.
     else:
         print("[x] Dart Frog is not installed.")
 
-    if dart and shim:
+    docker, docker_ready, message = check_docker()
+    if docker_ready:
+        print("[%s] %s" % (GOOD, message))
+    elif docker:
+        print("[!] " + message)
+        print("[x] Docker is not ready.")
+    else:
+        print("[x] Docker is not installed.")
+
+    if dart and shim and docker_ready:
         print("[%s] Precipice Server requirements are met." % GOOD)
         return 0
 
@@ -605,7 +777,7 @@ Welcome to use Precipice Server Installer.
         allow = "y"
     else:
         try:
-            allow = input("[?] Do you want to install Dart and Dart Frog? (y/n): ")
+            allow = input("[?] Do you want to install the missing requirements? (y/n): ")
         except (EOFError, KeyboardInterrupt):
             print()
             return 1
@@ -638,7 +810,30 @@ Welcome to use Precipice Server Installer.
         print("[%s] Dart Frog is installed. %s  (%s)" % (
             GOOD, packages.get(DART_FROG_PACKAGE, "?"), shim))
 
-    print("[%s] Precipice Server requirements are met." % GOOD)
+    # -- Docker -------------------------------------------------------------
+    if not docker_ready:
+        if docker:
+            print("[!] Docker is installed but not running.")
+            print("    Start Docker Desktop, wait for the whale icon, then re-run.")
+        else:
+            docker = install_docker(assume_yes)
+            if docker:
+                docker_ready = docker_daemon_running(docker)
+                if docker_ready:
+                    print("[%s] Docker is installed. %s  (%s)" % (
+                        GOOD, fmt(docker_version(docker) or (0, 0, 0)), docker))
+                else:
+                    print("[!] Docker is installed but the daemon is not running yet.")
+                    print("    Start Docker Desktop once, then run this script again.")
+            else:
+                print("[!] Docker was not installed. The server still runs with")
+                print("    `dart pub global run dart_frog_cli:dart_frog dev`,")
+                print("    but `dart_frog build` needs Docker.")
+
+    if docker_ready:
+        print("[%s] Precipice Server requirements are met." % GOOD)
+    else:
+        print("[!] Dart and Dart Frog are ready; Docker still needs attention.")
     print("    Next: dart pub get")
 
     print("[3] Configuring the server...")

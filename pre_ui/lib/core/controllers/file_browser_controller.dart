@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/api/file_repository.dart';
 import 'package:pre_ui/core/models/element_data.dart';
+import 'package:pre_ui/core/models/file_content.dart';
 import 'package:pre_ui/core/storage/manager_store.dart';
 import 'package:pre_ui/core/utils/virtual_path.dart';
 import 'package:pre_ui/utils/message_service.dart';
@@ -116,16 +117,13 @@ class FileBrowserController extends ChangeNotifier {
           result.removeWhere((entry) => entry.name == name);
         case FileTaskType.rename:
           final newName = utf8.decode(task.appendData);
-          final renameIndex = result.indexWhere(
-            (entry) => entry.name == name,
-          );
+          final renameIndex = result.indexWhere((entry) => entry.name == name);
           if (renameIndex >= 0) {
             result[renameIndex] = result[renameIndex].copyWith(name: newName);
           }
         case FileTaskType.changeSyncMode:
-          final mode = SyncMode.values.asNameMap()[utf8
-              .decode(task.appendData)
-              .trim()];
+          final mode = SyncMode.values
+              .asNameMap()[utf8.decode(task.appendData).trim()];
           final modeIndex = result.indexWhere((entry) => entry.name == name);
           if (mode != null && modeIndex >= 0) {
             result[modeIndex] = result[modeIndex].copyWith(syncMode: mode);
@@ -277,28 +275,36 @@ class FileBrowserController extends ChangeNotifier {
     _rebuild();
   }
 
-  /// 上传当前所有 pending 任务；失败时抛异常让调用方处理。
+  /// 上传当前所有 pending 任务到**新版本**；失败时抛异常让调用方处理。
   ///
-  /// 返回是否真的提交了任务（没有 pending 任务时直接返回 false）。
-  Future<bool> upload() async {
+  /// 服务端会基于当前版本复制出新版本再应用任务，返回值就是新版本名；
+  /// 调用方（`FileManager`）负责用它切换当前版本（`setVersion`），
+  /// 因为切换要写本地缓存，而本控制器不做持久化。
+  ///
+  /// 返回 `null` 表示没有 pending 任务（或服务端没有换版本）。
+  Future<String?> upload() async {
     final tasks1 = fileTasks.getHistory();
     if (tasks1.isEmpty) {
-      return false;
+      return null;
     }
     final tasks = optimizeTasks(tasks1);
+    final String newVersion;
     try {
-      await _repository.update(tasks, version: _currentVersion);
+      newVersion = await _repository.update(tasks, version: _currentVersion);
     } on ApiException catch (error) {
       MsgStackData().pushError(error);
       rethrow;
     }
-    // 上传成功后当前投影就是新的基准，清空任务队列；再向服务端确认一次，
-    // 让顺序之类的细节以服务端为准。
+    // 上传成功后当前投影就是新版本的基准，清空任务队列。
     _baseline = List.of(_files);
     fileTasks.clearFrom(0);
     _rebuild();
-    await reload();
-    return true;
+    if (newVersion.isEmpty || newVersion == _currentVersion) {
+      // 服务端没换版本（理论上不会发生）：照旧向服务端确认一次。
+      await reload();
+      return null;
+    }
+    return newVersion;
   }
 
   /// 把当前 pending 任务上传到服务端缓冲区。
@@ -343,6 +349,21 @@ class FileBrowserController extends ChangeNotifier {
       final path = joinPath(currentDirectory, name);
       fileTasks.add(FileTask(path, FileTaskType.add, bytes));
     }
+    _rebuild();
+  }
+
+  /// 读取 [path] 的文本内容，供在线编辑器使用。
+  ///
+  /// [version] 缺省用当前版本；调用方可以传打开编辑器时锁定的版本。
+  Future<FileContent> readFile(String path, {String? version}) {
+    return _repository.read(path: path, version: version ?? _currentVersion);
+  }
+
+  /// 把在线编辑器保存的内容加入本地上传队列。
+  ///
+  /// 和拖拽进来的文件一样，这里只改本地任务；点「上传」生成新版本后才落到服务端。
+  void updateFileContent(String path, Uint8List bytes) {
+    fileTasks.add(FileTask(path, FileTaskType.modify, bytes));
     _rebuild();
   }
 

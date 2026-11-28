@@ -42,6 +42,57 @@ void applyFileTasks({
   }
 }
 
+/// 把 [tasks] 应用到一个**新版本**：复制 [baseVersion] 的快照，应用任务，
+/// 再追加版本节点并把新版本设为当前版本。
+///
+/// `/api/finder` 的 `update`（直接上传到版本）与 `/api/buffer` 的 `publish`
+/// （把缓冲区发布到版本）共用这一条路径：两者都会生成一个新版本，
+/// [baseVersion] 本身保持不变，版本树因此多一个节点。
+///
+/// 任务非法时（比如同步模式写了不认识的值）会删掉刚复制出来的索引行再抛出，
+/// 不会在版本树里留下半个版本。
+String applyTasksAsNewVersion({
+  required IndexerDatabase indexer,
+  required BlobStore blob,
+  required String baseVersion,
+  required List<FileTask> tasks,
+  required String description,
+}) {
+  final version = _nextVersionName(indexer);
+  indexer.copyVersion(baseVersion, version);
+  try {
+    applyFileTasks(
+      blob: blob,
+      indexer: indexer,
+      version: version,
+      tasks: tasks,
+    );
+  } catch (_) {
+    indexer.removeVersion(version);
+    rethrow;
+  }
+  indexer
+    ..addVersion(
+      version: version,
+      description: description,
+      parentVersion: baseVersion,
+    )
+    ..markCurrentVersion(version);
+  return version;
+}
+
+/// 新版本名：`update-<ISO 时间>`；同一微秒撞名时追加 `-2`、`-3`。
+String _nextVersionName(IndexerDatabase indexer) {
+  final base = 'update-${DateTime.now().toIso8601String()}';
+  var name = base;
+  var suffix = 2;
+  while (indexer.versionData.any((entry) => entry.version == name)) {
+    name = '$base-$suffix';
+    suffix++;
+  }
+  return name;
+}
+
 /// 把 `WireKey.tasks` 的字节解析成任务列表。
 ///
 /// 这段字节是客户端按 `FileTask` 的编码拼出来的，长度字段一旦对不上就会抛

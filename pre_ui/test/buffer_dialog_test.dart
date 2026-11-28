@@ -19,10 +19,12 @@ class _FakeBufferRepository extends FileRepository {
   }
 
   @override
-  Future<int> publishBuffer({String? version}) async {
+  Future<({int applied, String version})> publishBuffer({
+    String? version,
+  }) async {
     final count = tasks.length;
     tasks = [];
-    return count;
+    return (applied: count, version: 'update-1');
   }
 }
 
@@ -38,7 +40,7 @@ Widget _host(BufferController controller) {
 }
 
 /// 从一个按钮打开面板，便于拿到 [showBufferDialog] 的返回值。
-Widget _openHost(BufferController controller, ValueChanged<bool?> onClosed) {
+Widget _openHost(BufferController controller, ValueChanged<String?> onClosed) {
   return MaterialApp(
     locale: const Locale('zh'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -110,14 +112,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('发布需要确认，成功后关闭面板并返回 true', (tester) async {
+  testWidgets('发布需要确认，成功后关闭面板并返回新版本名', (tester) async {
     final controller = BufferController(
       repository: _FakeBufferRepository([
         const BufferTask(path: 'mods/a.jar', operation: 'add'),
       ]),
     );
     addTearDown(controller.dispose);
-    bool? result;
+    String? result;
 
     await tester.pumpWidget(_openHost(controller, (value) => result = value));
 
@@ -133,14 +135,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // 确认框：标题 + 确认按钮（面板上的发布按钮在背后，不会混淆）。
-    expect(find.text('发布到版本'), findsOneWidget);
+    expect(find.text('发布到新版本'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, '发布'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(result, isTrue);
+    expect(result, 'update-1');
     expect(controller.pending, 0);
     expect(find.text('mods/a.jar'), findsNothing);
 

@@ -24,7 +24,7 @@ class _FakeRepository extends FileRepository {
   }
 
   @override
-  Future<void> update(List<FileTask> tasks, {String? version}) async {
+  Future<String> update(List<FileTask> tasks, {String? version}) async {
     uploaded = tasks;
     for (final task in tasks) {
       if (task.type != FileTaskType.delete) {
@@ -36,6 +36,8 @@ class _FakeRepository extends FileRepository {
           if (entry.name != name) entry,
       ];
     }
+    // 服务端上传后会新建一个版本，这里固定返回它的名字。
+    return 'update-1';
   }
 
   @override
@@ -139,12 +141,13 @@ void main() {
     expect(_names(controller), ['mods', 'a.jar']);
   });
 
-  test('上传后清空任务，并保留删除结果', () async {
+  test('上传后清空任务，并返回服务端新建的版本名', () async {
     await controller.reload();
     controller.deleteEntry('a.jar');
 
-    await controller.upload();
+    final newVersion = await controller.upload();
 
+    expect(newVersion, 'update-1');
     expect(repository.uploaded.length, 1);
     expect(repository.uploaded.single.path, 'a.jar');
     expect(_uploadedTypes(repository), [FileTaskType.delete]);

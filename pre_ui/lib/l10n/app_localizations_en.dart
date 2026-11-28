@@ -66,10 +66,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get managerToolRedo => 'Redo';
 
   @override
+  String get managerSplitHint => 'Drag to resize, double-click to reset';
+
+  @override
+  String get editorSave => 'Save';
+
+  @override
+  String get editorSaved => 'Added to pending changes; click Upload to apply.';
+
+  @override
+  String get editorClose => 'Close';
+
+  @override
+  String get editorBinaryMessage => 'Binary files cannot be edited';
+
+  @override
+  String get editorBinaryHint =>
+      'Open it with a suitable tool on your machine.';
+
+  @override
+  String get editorTooLargeMessage => 'This file is too large to edit here.';
+
+  @override
+  String get editorLoadFailed => 'Failed to load the file.';
+
+  @override
+  String get editorRetry => 'Retry';
+
+  @override
+  String get editorUnsavedTitle => 'Discard changes?';
+
+  @override
+  String get editorUnsavedMessage =>
+      'Your changes are not saved and will be lost if you close now.';
+
+  @override
+  String get editorDiscard => 'Discard';
+
+  @override
   String get versionViewTitle => 'Version View';
 
   @override
   String get unknownVersion => 'unknown version';
+
+  @override
+  String get versionRunning => 'Running';
+
+  @override
+  String get versionMenuSetRunning => 'Set as running version';
+
+  @override
+  String get versionMenuDelete => 'Delete this version and its descendants';
+
+  @override
+  String get versionDeleteTitle => 'Delete version';
+
+  @override
+  String versionDeleteMessage(String version, int total) {
+    return 'This deletes \"$version\" and every version derived from it ($total in total). This cannot be undone.';
+  }
+
+  @override
+  String versionDeleteMessageSingle(String version) {
+    return 'This deletes version \"$version\". This cannot be undone.';
+  }
+
+  @override
+  String get versionDeleteRunningWarning =>
+      'The running version is inside this range; it will fall back to the nearest surviving version.';
+
+  @override
+  String get versionDeleteConfirm => 'Delete';
+
+  @override
+  String versionDeleteSuccess(int count) {
+    return 'Deleted $count version(s).';
+  }
+
+  @override
+  String versionSetRunningSuccess(String version) {
+    return 'Version \"$version\" is now the running version.';
+  }
 
   @override
   String get syncModeMust => 'Must';
@@ -108,6 +185,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tileMenuActions => 'Actions';
+
+  @override
+  String get tileMenuEdit => 'Edit';
 
   @override
   String get tileMenuCopyPath => 'Copy path';
@@ -174,22 +254,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateToBufferTip =>
-      'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.';
+      'After uploading to the buffer, clients will not sync immediately. Publishing the buffer creates a new version with those changes.';
 
   @override
   String get updateToBufferSuccess =>
-      'Uploaded to the buffer. Clients will sync it after it is published to a version.';
+      'Uploaded to the buffer. Publishing it will create a new version for clients to sync.';
 
   @override
   String get updateToVersion => 'Upload to Version';
 
   @override
   String get updateToVersionTip =>
-      'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.';
+      'Uploading creates a new version based on the current one; clients will sync the new version immediately.';
 
   @override
   String get updateToVersionSuccess =>
-      'Uploaded to the version. Clients will sync the files immediately.';
+      'Created a new version. Clients will sync it immediately.';
 
   @override
   String get bufferTitle => 'Buffer';
@@ -214,11 +294,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bufferDiscard => 'Discard';
 
   @override
-  String get bufferPublishTitle => 'Publish to version';
+  String get bufferPublishTitle => 'Publish to new version';
 
   @override
   String bufferPublishMessage(int count, String version) {
-    return 'This will write $count changes into version $version. Clients will sync immediately.';
+    return 'This will create a new version based on $version and write $count changes into it. Clients will sync immediately.';
   }
 
   @override
@@ -231,7 +311,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bufferPublishSuccess(int count, String version) {
-    return 'Published $count changes to version $version.';
+    return 'Published $count changes to new version $version.';
   }
 
   @override

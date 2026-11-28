@@ -26,8 +26,9 @@ import 'package:share/share.dart';
 /// - `discard`：`{"version": ..., "discarded": 3}`
 ///
 /// `update` 不碰版本快照：`/api/finder` 的 `list` 与 `/download/*` 都看不到这些
-/// 改动，客户端自然不会同步。`publish` 才把缓冲区里的任务写进版本——和
-/// `/api/finder` 的 `update` 共用 [applyFileTasks]，两条路径落到版本上的结果一致。
+/// 改动，客户端自然不会同步。`publish` 才把缓冲区里的任务写进版本——它会基于
+/// 目标版本复制出一个新版本再应用任务（和 `/api/finder` 的 `update` 走同一份
+/// [applyTasksAsNewVersion]），所以两条路径都会让版本树多一个节点。
 Future<Response> onRequest(RequestContext context) =>
     handleWire(() => _handle(context));
 
@@ -80,27 +81,33 @@ Response _list(WireRequest request, BufferStore buffer) {
   });
 }
 
-/// 把缓冲区里的任务发布到版本，成功后清空该版本的缓冲区。
+/// 把缓冲区里的任务发布到一个**新版本**，成功后清空该版本的缓冲区。
 ///
-/// 任务按入队顺序应用；中途失败时缓冲区保留，修好原因后重试即可
-/// （加/删/改同步模式都是幂等的，重复应用不会把版本改坏）。
+/// 新版本基于 [WireKey.version]（缺省当前版本）复制、应用任务后追加，
+/// 并把 current 指向它；原版本保持不变。任务按入队顺序应用；中途失败时缓冲区保留，
+/// 修好原因后重试即可（加/删/改同步模式都是幂等的，重复应用不会把版本改坏）。
+///
+/// 返回的 `version` 是新版本名；缓冲区为空时不生成新版本，原样返回当前版本。
 Response _publish(
   WireRequest request,
   ServerContext context,
   IndexerDatabase indexer,
   BufferStore buffer,
 ) {
-  final version = resolveVersion(indexer, request.requestedVersion);
-  final tasks = buffer.pendingTasks(version);
-  if (tasks.isNotEmpty) {
-    applyFileTasks(
-      blob: context.data['blob'] as BlobStore,
-      indexer: indexer,
-      version: version,
-      tasks: tasks,
-    );
+  final baseVersion = resolveVersion(indexer, request.requestedVersion);
+  final tasks = buffer.pendingTasks(baseVersion);
+  if (tasks.isEmpty) {
+    return wireOk({WireKey.version: baseVersion, WireKey.applied: 0});
   }
-  buffer.clear(version);
+
+  final version = applyTasksAsNewVersion(
+    indexer: indexer,
+    blob: context.data['blob'] as BlobStore,
+    baseVersion: baseVersion,
+    tasks: tasks,
+    description: 'Published via web UI (${tasks.length} changes)',
+  );
+  buffer.clear(baseVersion);
   return wireOk({WireKey.version: version, WireKey.applied: tasks.length});
 }
 

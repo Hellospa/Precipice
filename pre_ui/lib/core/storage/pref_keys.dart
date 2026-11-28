@@ -8,5 +8,8 @@ abstract final class PrefKeys {
 
   static const String maCachedCurrentVersion = "manager.cachedCurrentVersion";
 
+  /// manager 左右两栏的宽度比例（左栏占可用宽度的比例）。
+  static const String managerSplitRatio = "manager.splitRatio";
+
   static const String globalLang = "global.mainLanguage";
 }

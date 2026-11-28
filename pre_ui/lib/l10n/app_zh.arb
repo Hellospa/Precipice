@@ -21,8 +21,62 @@
   "managerToolUpload": "上传",
   "managerToolUndo": "撤销",
   "managerToolRedo": "重做",
+  "managerSplitHint": "拖动调整左右宽度，双击恢复默认",
+
+  "editorSave": "保存",
+  "editorSaved": "已加入待上传列表，点「上传」后生效。",
+  "editorClose": "关闭",
+  "editorBinaryMessage": "二进制文件无法编辑",
+  "editorBinaryHint": "请在本地使用对应的工具打开。",
+  "editorTooLargeMessage": "文件过大，暂不支持在线编辑。",
+  "editorLoadFailed": "无法读取文件内容。",
+  "editorRetry": "重试",
+  "editorUnsavedTitle": "放弃修改？",
+  "editorUnsavedMessage": "当前修改还没保存，关闭后会丢失。",
+  "editorDiscard": "放弃修改",
   "versionViewTitle": "版本视图",
   "unknownVersion": "未知版本",
+  "versionRunning": "运行中",
+  "versionMenuSetRunning": "设为运行版本",
+  "versionMenuDelete": "删除此版本及后续版本",
+  "versionDeleteTitle": "删除版本",
+  "versionDeleteMessage": "将删除「{version}」以及由它派生出的所有版本，共 {total} 个。删除后无法恢复。",
+  "@versionDeleteMessage": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "versionDeleteMessageSingle": "将删除版本「{version}」。删除后无法恢复。",
+  "@versionDeleteMessageSingle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "versionDeleteRunningWarning": "当前运行版本也在删除范围内，删除后运行版本会回退到最近的存活版本。",
+  "versionDeleteConfirm": "删除",
+  "versionDeleteSuccess": "已删除 {count} 个版本。",
+  "@versionDeleteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "versionSetRunningSuccess": "已将「{version}」设为运行版本。",
+  "@versionSetRunningSuccess": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
 
   "syncModeMust": "必须",
   "syncModeOptional": "可选",
@@ -38,6 +92,7 @@
   "tileMenuGoUp": "返回上级",
   "tileMenuSyncMode": "同步模式",
   "tileMenuActions": "操作",
+  "tileMenuEdit": "编辑",
   "tileMenuCopyPath": "复制路径",
   "tileMenuCopied": "已复制路径到剪贴板",
   "tileMenuDelete": "删除",
@@ -57,11 +112,11 @@
 
   "updateTitle": "上传更新",
   "updateToBuffer": "上传至缓冲区",
-  "updateToBufferTip": "上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。",
-  "updateToBufferSuccess": "已上传至缓冲区，发布至版本后客户端才会同步。",
+  "updateToBufferTip": "上传至缓冲区后，客户端不会立即同步文件；发布缓冲区会生成一个新版本，之后才会生效。",
+  "updateToBufferSuccess": "已上传至缓冲区；发布后会生成新版本，客户端随后同步。",
   "updateToVersion": "上传至版本",
-  "updateToVersionTip": "上传至版本后，客户端会立即同步文件，发布后会生成一个版本。",
-  "updateToVersionSuccess": "已上传至版本，客户端会立即同步。",
+  "updateToVersionTip": "上传会基于当前版本生成一个新版本，客户端会立即同步新版本的文件。",
+  "updateToVersionSuccess": "已生成新版本，客户端会立即同步。",
 
   "bufferTitle": "缓冲区",
   "bufferVersion": "版本 {version}",
@@ -83,8 +138,8 @@
   "bufferEmpty": "当前版本没有待发布的改动。",
   "bufferPublish": "发布",
   "bufferDiscard": "丢弃",
-  "bufferPublishTitle": "发布到版本",
-  "bufferPublishMessage": "将把 {count} 项改动写入版本 {version}，客户端会立即同步。",
+  "bufferPublishTitle": "发布到新版本",
+  "bufferPublishMessage": "将基于版本 {version} 生成一个新版本，并写入 {count} 项改动。客户端会立即同步。",
   "@bufferPublishMessage": {
     "placeholders": {
       "count": {
@@ -104,7 +159,7 @@
       }
     }
   },
-  "bufferPublishSuccess": "已把 {count} 项改动发布到版本 {version}。",
+  "bufferPublishSuccess": "已把 {count} 项改动发布到新版本 {version}。",
   "@bufferPublishSuccess": {
     "placeholders": {
       "count": {

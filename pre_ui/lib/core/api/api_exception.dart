@@ -61,7 +61,7 @@ class ApiException implements Exception {
   /// 服务端返回的原始错误码（[WireError] 里的取值），便于排错。
   final String? wireCode;
 
-  /// 本地化时需要的参数，例如 `{'serverUrl': 'http://localhost:9000'}`。
+  /// 本地化时需要的参数，例如 `{'serverUrl': 'localhost:9000'}`。
   final Map<String, Object?> params;
 
   bool get isNetwork =>

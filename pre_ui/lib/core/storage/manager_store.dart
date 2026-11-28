@@ -34,4 +34,18 @@ class ManagerStore {
   Future<void> clearCurrentVersion() async {
     await AppPreferences.instance.remove(PrefKeys.maCachedCurrentVersion);
   }
+
+  /// 同步读取左右两栏的宽度比例，供 `Manager` 初始化布局时使用。
+  ///
+  /// 未初始化或没存过时返回 null，由调用方回退到默认比例。
+  double? readSplitRatioSync() {
+    if (!AppPreferences.instance.isReady) {
+      return null;
+    }
+    return AppPreferences.instance.getDoubleSync(PrefKeys.managerSplitRatio);
+  }
+
+  Future<void> saveSplitRatio(double ratio) async {
+    await AppPreferences.instance.setDouble(PrefKeys.managerSplitRatio, ratio);
+  }
 }

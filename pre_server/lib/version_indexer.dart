@@ -233,6 +233,111 @@ class IndexerDatabase {
     );
   }
 
+  /// 追加一个新版本节点，并把它挂到 [parentVersion] 下面。
+  ///
+  /// [parentVersion] 找不到（或没给）时挂到版本树末尾，和 `copyFrom` 追加
+  /// 新版本的规则一致。只改内存里的版本树，落盘由调用方调 [saveVersionData]。
+  VersionData addVersion({
+    required String version,
+    required String description,
+    String? parentVersion,
+    DateTime? timestamp,
+  }) {
+    final node = VersionData(
+      version: version,
+      description: description,
+      timestamp: timestamp ?? DateTime.now(),
+      childVersions: [],
+    );
+    VersionData? parent;
+    for (final candidate in versionData) {
+      if (candidate.version == parentVersion) {
+        parent = candidate;
+        break;
+      }
+    }
+    if (parent == null && versionData.isNotEmpty) {
+      parent = versionData.last;
+    }
+    parent?.childVersions.add(version);
+    versionData.add(node);
+    return node;
+  }
+
+  /// 把 [version] 记为当前版本并立即写盘。
+  ///
+  /// “当前版本”是客户端 `get_current_version` 拿到的值，改了就必须落盘，
+  /// 否则下次启动读到的是 versions.json 里的旧值。
+  void markCurrentVersion(String version) {
+    currentVersion = version;
+    saveVersionData();
+  }
+
+  /// 版本树里从 [version] 开始的那棵子树（含自身），按“父在前、子在后”排列。
+  ///
+  /// [version] 不在树里时返回空列表；`childVersions` 指向不存在版本时忽略那一项。
+  /// 循环引用由去重挡住，不会无限递归。
+  List<String> versionTreeOf(String version) {
+    final byName = {for (final node in versionData) node.version: node};
+    if (!byName.containsKey(version)) {
+      return const [];
+    }
+    final result = <String>[];
+    void visit(String name) {
+      final node = byName[name];
+      if (node == null || result.contains(name)) {
+        return;
+      }
+      result.add(name);
+      for (final child in node.childVersions) {
+        visit(child);
+      }
+    }
+
+    visit(version);
+    return result;
+  }
+
+  /// 删除 [version] 以及版本树上从它派生出来的所有版本。
+  ///
+  /// - 索引行、版本节点和父节点里的引用一起清掉，并把版本树写回 versions.json；
+  /// - 被删的版本里有当前运行版本时，退回它最近的存活祖先（没有祖先则退回最新版本），
+  ///   保证客户端拿到的 `currentVersion` 永远指向一个存在的版本；
+  /// - blob 是内容寻址、可能被其他版本共享的，这里不清理。
+  ///
+  /// 返回被删掉的版本名；[version] 不存在时返回空列表。
+  List<String> deleteVersionTree(String version) {
+    final deleted = versionTreeOf(version);
+    if (deleted.isEmpty) {
+      return const [];
+    }
+    final deletedSet = deleted.toSet();
+
+    // 离被删子树最近的存活祖先（版本只存父 -> 子，得反着找）。
+    String? parent;
+    for (final node in versionData) {
+      if (node.childVersions.contains(version)) {
+        parent = node.version;
+        break;
+      }
+    }
+
+    for (final node in versionData) {
+      node.childVersions.removeWhere(deletedSet.contains);
+    }
+    for (final name in deleted) {
+      removeVersion(name);
+      dropVersionView(name);
+    }
+    versionData.removeWhere((node) => deletedSet.contains(node.version));
+
+    if (deletedSet.contains(currentVersion)) {
+      currentVersion = parent ?? _latestVersionName(versionData) ?? '';
+    }
+    saveVersionData();
+    return deleted;
+  }
+
   /// 版本树里时间最新的那个版本名；没有记录时返回 null。
   static String? _latestVersionName(List<VersionData> versions) {
     VersionData? latest;

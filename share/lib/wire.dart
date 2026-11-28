@@ -26,12 +26,15 @@
 /// | --- | --- | --- | --- |
 /// | `POST /login` | `login` | `password` | `{token}` |
 /// | `POST /api/finder` | `list` | `version?` `path` | `{version, path, defaultSyncMode, elements[]}` |
-/// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}` |
+/// | `POST /api/finder` | `read` | `version?` `path` | `{version, path, size, binary, tooLarge, content?}` |
+/// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}`（返回新版本名） |
 /// | `POST /api/buffer` | `update` | `version?` `tasks` | `{version, pending}` |
 /// | `POST /api/buffer` | `list` | `version?` | `{buffers[]}` |
-/// | `POST /api/buffer` | `publish` | `version?` | `{version, applied}` |
+/// | `POST /api/buffer` | `publish` | `version?` | `{version, applied}`（version 是新版本名） |
 /// | `POST /api/buffer` | `discard` | `version?` | `{version, discarded}` |
-/// | `POST /api/version` | `list` | — | `{versions[]}` |
+/// | `POST /api/version` | `list` | — | `{versions[], currentVersion}` |
+/// | `POST /api/version` | `set_running` | `version` | `{version, currentVersion}` |
+/// | `POST /api/version` | `delete` | `version` | `{version, deleted[], currentVersion}` |
 /// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
 /// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
 /// | `POST /api/version` | `diff` | `version?` `baseVersion?` | `{version, baseVersion, counts, operations[]}` |
@@ -39,12 +42,21 @@
 /// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
 /// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
 ///
+/// ## 读取文件内容（`/api/finder` 的 `read`）
+///
+/// `read` 返回指定版本里一个文件的文本内容，供 Web UI 的在线编辑视图使用：
+///
+/// - `binary: true`：内容是二进制（含 NUL 或不是合法 UTF-8），不返回 `content`；
+/// - `tooLarge: true`：超过服务端允许在线编辑的大小上限，不返回 `content`；
+/// - 两者都为 false 时 `content` 是 UTF-8 文本，`size` 是原始字节数。
+///
 /// ## 上传缓冲区（`/api/buffer`）
 ///
 /// `update` 只把任务记进服务端的缓冲区，**不动任何版本快照**：`/api/finder` 的
 /// `list` 与 `/download/*` 都看不到它们，客户端自然不会同步。
-/// `publish` 再把缓冲区里的任务应用到一个版本（效果等价于直接调用
-/// `/api/finder` 的 `update`），之后客户端对比时才看得到这些改动。
+/// `publish` 会在目标版本快照的基础上生成一个**新版本**（`update-<时间>`）再应用任务，
+/// 并把服务端的当前版本指向它 —— 效果等价于直接调用 `/api/finder` 的 `update`，
+/// 两条路径都会让版本树多一个节点。
 ///
 /// `list` 的 `buffers[]` 每项是
 /// `{version, pending, updatedAt, tasks[]}`，`tasks[]` 每项是
@@ -149,12 +161,27 @@ abstract final class WireKey {
   static const String name = 'name';
   static const String isDirectory = 'isDirectory';
   static const String syncMode = 'syncMode';
+
+  /// `read` 返回的文本内容（仅当 `binary` / `tooLarge` 都为 false 时存在）。
+  static const String content = 'content';
+
+  /// `read`：内容是不是二进制（无法在线编辑）。
+  static const String binary = 'binary';
+
+  /// `read`：文件是否超过在线编辑大小上限。
+  static const String tooLarge = 'tooLarge';
+
+  /// 文件字节数（`read`）。
+  static const String size = 'size';
   static const String defaultSyncMode = 'defaultSyncMode';
   static const String versions = 'versions';
   static const String description = 'description';
   static const String childVersions = 'childVersions';
   static const String timestamp = 'timestamp';
   static const String currentVersion = 'currentVersion';
+
+  /// `delete` 实际删掉的版本名（含被删的根版本）。
+  static const String deleted = 'deleted';
   static const String baseVersion = 'baseVersion';
   static const String coveredDirs = 'coveredDirs';
   static const String created = 'created';
@@ -180,6 +207,7 @@ abstract final class WireKey {
 abstract final class WireCommand {
   static const String login = 'login';
   static const String fileList = 'list';
+  static const String fileRead = 'read';
   static const String fileUpdate = 'update';
 
   /// `/api/buffer` 的命令：追加任务、查看缓冲区、发布到版本、丢弃。
@@ -189,6 +217,8 @@ abstract final class WireCommand {
   static const String bufferDiscard = 'discard';
 
   static const String versionList = 'list';
+  static const String versionSetRunning = 'set_running';
+  static const String versionDelete = 'delete';
   static const String versionCopyToBase = 'copy_to_base';
   static const String versionPushToMcServer = 'push_to_mc_server';
   static const String versionDiff = 'diff';
@@ -221,6 +251,15 @@ abstract final class WireConfig {
   static const String minecraftDir = 'minecraftDir';
   static const String coveredDirs = 'coveredDirs';
   static const String copyThreadCount = 'copyThreadCount';
+
+  /// HTTPS 配置表 `[https]`。没有这张表、或 `enabled` 不为 true 时走 HTTP。
+  static const String https = 'https';
+
+  /// `[https]` 表的字段名。
+  static const String enabled = 'enabled';
+  static const String certFile = 'certFile';
+  static const String keyFile = 'keyFile';
+  static const String keyPassword = 'keyPassword';
 }
 
 /// pcli ↔ pre_server 控制通道的参数名。

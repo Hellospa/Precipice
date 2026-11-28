@@ -66,10 +66,84 @@ class AppLocalizationsZh extends AppLocalizations {
   String get managerToolRedo => '重做';
 
   @override
+  String get managerSplitHint => '拖动调整左右宽度，双击恢复默认';
+
+  @override
+  String get editorSave => '保存';
+
+  @override
+  String get editorSaved => '已加入待上传列表，点「上传」后生效。';
+
+  @override
+  String get editorClose => '关闭';
+
+  @override
+  String get editorBinaryMessage => '二进制文件无法编辑';
+
+  @override
+  String get editorBinaryHint => '请在本地使用对应的工具打开。';
+
+  @override
+  String get editorTooLargeMessage => '文件过大，暂不支持在线编辑。';
+
+  @override
+  String get editorLoadFailed => '无法读取文件内容。';
+
+  @override
+  String get editorRetry => '重试';
+
+  @override
+  String get editorUnsavedTitle => '放弃修改？';
+
+  @override
+  String get editorUnsavedMessage => '当前修改还没保存，关闭后会丢失。';
+
+  @override
+  String get editorDiscard => '放弃修改';
+
+  @override
   String get versionViewTitle => '版本视图';
 
   @override
   String get unknownVersion => '未知版本';
+
+  @override
+  String get versionRunning => '运行中';
+
+  @override
+  String get versionMenuSetRunning => '设为运行版本';
+
+  @override
+  String get versionMenuDelete => '删除此版本及后续版本';
+
+  @override
+  String get versionDeleteTitle => '删除版本';
+
+  @override
+  String versionDeleteMessage(String version, int total) {
+    return '将删除「$version」以及由它派生出的所有版本，共 $total 个。删除后无法恢复。';
+  }
+
+  @override
+  String versionDeleteMessageSingle(String version) {
+    return '将删除版本「$version」。删除后无法恢复。';
+  }
+
+  @override
+  String get versionDeleteRunningWarning => '当前运行版本也在删除范围内，删除后运行版本会回退到最近的存活版本。';
+
+  @override
+  String get versionDeleteConfirm => '删除';
+
+  @override
+  String versionDeleteSuccess(int count) {
+    return '已删除 $count 个版本。';
+  }
+
+  @override
+  String versionSetRunningSuccess(String version) {
+    return '已将「$version」设为运行版本。';
+  }
 
   @override
   String get syncModeMust => '必须';
@@ -106,6 +180,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tileMenuActions => '操作';
+
+  @override
+  String get tileMenuEdit => '编辑';
 
   @override
   String get tileMenuCopyPath => '复制路径';
@@ -167,19 +244,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateToBuffer => '上传至缓冲区';
 
   @override
-  String get updateToBufferTip => '上传至缓冲区后，客户端不会立即同步文件，需将缓冲内容发布至一个版本才会生效。';
+  String get updateToBufferTip => '上传至缓冲区后，客户端不会立即同步文件；发布缓冲区会生成一个新版本，之后才会生效。';
 
   @override
-  String get updateToBufferSuccess => '已上传至缓冲区，发布至版本后客户端才会同步。';
+  String get updateToBufferSuccess => '已上传至缓冲区；发布后会生成新版本，客户端随后同步。';
 
   @override
   String get updateToVersion => '上传至版本';
 
   @override
-  String get updateToVersionTip => '上传至版本后，客户端会立即同步文件，发布后会生成一个版本。';
+  String get updateToVersionTip => '上传会基于当前版本生成一个新版本，客户端会立即同步新版本的文件。';
 
   @override
-  String get updateToVersionSuccess => '已上传至版本，客户端会立即同步。';
+  String get updateToVersionSuccess => '已生成新版本，客户端会立即同步。';
 
   @override
   String get bufferTitle => '缓冲区';
@@ -204,11 +281,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bufferDiscard => '丢弃';
 
   @override
-  String get bufferPublishTitle => '发布到版本';
+  String get bufferPublishTitle => '发布到新版本';
 
   @override
   String bufferPublishMessage(int count, String version) {
-    return '将把 $count 项改动写入版本 $version，客户端会立即同步。';
+    return '将基于版本 $version 生成一个新版本，并写入 $count 项改动。客户端会立即同步。';
   }
 
   @override
@@ -221,7 +298,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String bufferPublishSuccess(int count, String version) {
-    return '已把 $count 项改动发布到版本 $version。';
+    return '已把 $count 项改动发布到新版本 $version。';
   }
 
   @override

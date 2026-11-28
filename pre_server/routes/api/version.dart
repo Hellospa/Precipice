@@ -1,4 +1,5 @@
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/buffer_store.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/sync.dart';
@@ -11,6 +12,8 @@ import 'package:share/share.dart';
 /// 请求（参数一律平铺，版本字段四个端都叫 `version`）：
 ///
 /// - `{"command": "list"}`
+/// - `{"command": "set_running", "version": "v1"}`
+/// - `{"command": "delete", "version": "v1"}`
 /// - `{"command": "copy_to_base", "version": "v1"}`（省略 version 时自动命名）
 /// - `{"command": "push_to_mc_server", "version": "v1"}`
 /// - `{"command": "diff", "version": "v2", "baseVersion": "v1"}`
@@ -19,7 +22,13 @@ import 'package:share/share.dart';
 /// 响应 `data`：
 ///
 /// - `list`：`{"versions": [{"version": ..., "description": ...,
-///   "childVersions": [...], "timestamp": ...}]}`
+///   "childVersions": [...], "timestamp": ...}], "currentVersion": "..."}`
+///   （`currentVersion` 与 `/download/version` 的 `get_current_version` 同值：
+///   客户端正在用的版本，面板据此标记“运行中”）
+/// - `set_running`：`{"version": ..., "currentVersion": ...}`
+/// - `delete`：`{"version": ..., "deleted": [...], "currentVersion": ...}`
+///   （删掉的是这个版本和版本树上从它派生出来的所有版本；
+///   运行版本被删时，`currentVersion` 会退回最近的存活版本）
 /// - `copy_to_base`：`{"version": ..., "created": true|false}`
 /// - `push_to_mc_server`：`{"version": ...}`
 /// - `diff`：`{"version": ..., "baseVersion": ..., "counts": {...},
@@ -34,6 +43,10 @@ Future<Response> _handle(RequestContext context) async {
   switch (request.command) {
     case WireCommand.versionList:
       return _list(serverContext);
+    case WireCommand.versionSetRunning:
+      return _setRunning(request, serverContext);
+    case WireCommand.versionDelete:
+      return _delete(request, serverContext);
     case WireCommand.versionCopyToBase:
       return _copyToBase(request, serverContext);
     case WireCommand.versionPushToMcServer:
@@ -47,10 +60,58 @@ Future<Response> _handle(RequestContext context) async {
 
 Response _list(ServerContext context) {
   final indexer = context.data['indexer'] as IndexerDatabase;
+  // 当前版本和 /download/version 返回的是同一个值：客户端正在用的版本。
+  // 版本面板拿它给对应节点打“运行中”标记。
   return wireOk({
     WireKey.versions: [
       for (final version in indexer.versionData) version.toJson(),
     ],
+    WireKey.currentVersion: indexer.currentVersion,
+  });
+}
+
+/// 把某个版本设为服务端的当前运行版本。
+///
+/// 客户端 `get_current_version` 拿到的就是它；版本面板据此打“运行中”标记。
+Response _setRunning(WireRequest request, ServerContext context) {
+  final indexer = context.data['indexer'] as IndexerDatabase;
+  final version = request.requiredString(WireKey.version);
+  if (!indexer.versionData.any((node) => node.version == version)) {
+    throw WireException.notFound('Version not found: $version');
+  }
+  indexer.markCurrentVersion(version);
+  return wireOk({
+    WireKey.version: version,
+    WireKey.currentVersion: indexer.currentVersion,
+  });
+}
+
+/// 删除一个版本和版本树上从它派生出来的所有版本。
+///
+/// 至少保留一个版本：全删掉会让客户端拿不到任何可同步的版本。
+Future<Response> _delete(WireRequest request, ServerContext context) async {
+  final indexer = context.data['indexer'] as IndexerDatabase;
+  final version = request.requiredString(WireKey.version);
+  final subtree = indexer.versionTreeOf(version);
+  if (subtree.isEmpty) {
+    throw WireException.notFound('Version not found: $version');
+  }
+  if (subtree.length >= indexer.versionData.length) {
+    throw WireException.invalidArgument(
+      'Refusing to delete every version; keep at least one.',
+    );
+  }
+
+  final deleted = indexer.deleteVersionTree(version);
+  // 版本都没了，属于它的未发布缓冲区也没有意义了。
+  final buffer = context.data['buffer'] as BufferStore?;
+  for (final name in deleted) {
+    buffer?.clear(name);
+  }
+  return wireOk({
+    WireKey.version: version,
+    WireKey.deleted: deleted,
+    WireKey.currentVersion: indexer.currentVersion,
   });
 }
 

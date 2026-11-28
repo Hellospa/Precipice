@@ -19,6 +19,7 @@ class VersionController extends ChangeNotifier {
 
   List<VersionData> _versions = [];
   String? _selectedVersion;
+  String? _currentVersion;
   bool _loading = false;
   bool _disposed = false;
   int _requestSeq = 0;
@@ -26,6 +27,10 @@ class VersionController extends ChangeNotifier {
   List<VersionData> get versions => _versions;
   bool get loading => _loading;
   String? get selectedVersion => _selectedVersion;
+
+  /// 服务端当前正在运行的版本（与 [selectedVersion] 无关，只用于打标记）。
+  /// 旧服务端不返回该字段时为 null。
+  String? get currentVersion => _currentVersion;
 
   /// 标记当前选中的版本；持久化由 `FileBrowserController.setVersion` 负责。
   void select(String? version) {
@@ -45,7 +50,9 @@ class VersionController extends ChangeNotifier {
       if (_disposed || seq != _requestSeq) {
         return;
       }
-      _versions = result;
+      _versions = result.versions;
+      final current = result.currentVersion;
+      _currentVersion = current.isEmpty ? null : current;
       await _ensureSelection(seq);
     } on ApiException catch (error) {
       if (_disposed || seq != _requestSeq) {
@@ -58,6 +65,62 @@ class VersionController extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  /// 把 [version] 设为服务端的当前运行版本。
+  ///
+  /// 成功后立即更新“运行中”标记；失败时错误已统一弹出，返回 false。
+  Future<bool> setRunning(String version) async {
+    try {
+      final current = await _repository.setRunning(version);
+      _currentVersion = current.isEmpty ? null : current;
+      _notify();
+      return true;
+    } on ApiException catch (error) {
+      MsgStackData().pushError(error);
+      return false;
+    }
+  }
+
+  /// 删除 [version] 以及版本树上从它派生出来的所有版本。
+  ///
+  /// 返回服务端实际删掉的版本名；失败时错误已统一弹出，返回 null。
+  /// 删掉的是当前选中版本时，自动切到新的运行版本（没有就切到最新剩下的版本），
+  /// 文件浏览器/本地缓存会跟着选中变化一起更新。
+  Future<List<String>?> deleteVersionTree(String version) async {
+    final ({List<String> deleted, String currentVersion}) result;
+    try {
+      result = await _repository.deleteVersionTree(version);
+    } on ApiException catch (error) {
+      MsgStackData().pushError(error);
+      return null;
+    }
+
+    final deleted = result.deleted.isEmpty ? <String>[version] : result.deleted;
+    final deletedSet = deleted.toSet();
+
+    // 换一个新的列表实例：VersionView 通过列表身份判断要不要重算布局。
+    _versions = [
+      for (final node in _versions)
+        if (!deletedSet.contains(node.version)) node,
+    ];
+    for (final node in _versions) {
+      // 重新赋值而不是 removeWhere：版本数据可能来自别处的不可变列表。
+      node.childVersions = [
+        for (final child in node.childVersions)
+          if (!deletedSet.contains(child)) child,
+      ];
+    }
+    _currentVersion = result.currentVersion.isEmpty
+        ? null
+        : result.currentVersion;
+
+    if (deletedSet.contains(_selectedVersion)) {
+      select(_currentVersion ?? _latestVersion()?.version);
+    } else {
+      _notify();
+    }
+    return deleted;
   }
 
   /// 拉完列表后确定选中项：

@@ -21,8 +21,62 @@
   "managerToolUpload": "Upload",
   "managerToolUndo": "Undo",
   "managerToolRedo": "Redo",
+  "managerSplitHint": "Drag to resize, double-click to reset",
+
+  "editorSave": "Save",
+  "editorSaved": "Added to pending changes; click Upload to apply.",
+  "editorClose": "Close",
+  "editorBinaryMessage": "Binary files cannot be edited",
+  "editorBinaryHint": "Open it with a suitable tool on your machine.",
+  "editorTooLargeMessage": "This file is too large to edit here.",
+  "editorLoadFailed": "Failed to load the file.",
+  "editorRetry": "Retry",
+  "editorUnsavedTitle": "Discard changes?",
+  "editorUnsavedMessage": "Your changes are not saved and will be lost if you close now.",
+  "editorDiscard": "Discard",
   "versionViewTitle": "Version View",
   "unknownVersion": "unknown version",
+  "versionRunning": "Running",
+  "versionMenuSetRunning": "Set as running version",
+  "versionMenuDelete": "Delete this version and its descendants",
+  "versionDeleteTitle": "Delete version",
+  "versionDeleteMessage": "This deletes \"{version}\" and every version derived from it ({total} in total). This cannot be undone.",
+  "@versionDeleteMessage": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "versionDeleteMessageSingle": "This deletes version \"{version}\". This cannot be undone.",
+  "@versionDeleteMessageSingle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "versionDeleteRunningWarning": "The running version is inside this range; it will fall back to the nearest surviving version.",
+  "versionDeleteConfirm": "Delete",
+  "versionDeleteSuccess": "Deleted {count} version(s).",
+  "@versionDeleteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "versionSetRunningSuccess": "Version \"{version}\" is now the running version.",
+  "@versionSetRunningSuccess": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
 
   "syncModeMust": "Must",
   "syncModeOptional": "Optional",
@@ -38,6 +92,7 @@
   "tileMenuGoUp": "Go to parent",
   "tileMenuSyncMode": "Sync mode",
   "tileMenuActions": "Actions",
+  "tileMenuEdit": "Edit",
   "tileMenuCopyPath": "Copy path",
   "tileMenuCopied": "Path copied to clipboard",
   "tileMenuDelete": "Delete",
@@ -85,11 +140,11 @@
 
   "updateTitle": "Upload Update",
   "updateToBuffer": "Upload to Buffer",
-  "updateToBufferTip": "After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.",
-  "updateToBufferSuccess": "Uploaded to the buffer. Clients will sync it after it is published to a version.",
+  "updateToBufferTip": "After uploading to the buffer, clients will not sync immediately. Publishing the buffer creates a new version with those changes.",
+  "updateToBufferSuccess": "Uploaded to the buffer. Publishing it will create a new version for clients to sync.",
   "updateToVersion": "Upload to Version",
-  "updateToVersionTip": "After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.",
-  "updateToVersionSuccess": "Uploaded to the version. Clients will sync the files immediately.",
+  "updateToVersionTip": "Uploading creates a new version based on the current one; clients will sync the new version immediately.",
+  "updateToVersionSuccess": "Created a new version. Clients will sync it immediately.",
 
   "bufferTitle": "Buffer",
   "bufferVersion": "Version {version}",
@@ -111,8 +166,8 @@
   "bufferEmpty": "No pending changes for this version.",
   "bufferPublish": "Publish",
   "bufferDiscard": "Discard",
-  "bufferPublishTitle": "Publish to version",
-  "bufferPublishMessage": "This will write {count} changes into version {version}. Clients will sync immediately.",
+  "bufferPublishTitle": "Publish to new version",
+  "bufferPublishMessage": "This will create a new version based on {version} and write {count} changes into it. Clients will sync immediately.",
   "@bufferPublishMessage": {
     "placeholders": {
       "count": {
@@ -132,7 +187,7 @@
       }
     }
   },
-  "bufferPublishSuccess": "Published {count} changes to version {version}.",
+  "bufferPublishSuccess": "Published {count} changes to new version {version}.",
   "@bufferPublishSuccess": {
     "placeholders": {
       "count": {

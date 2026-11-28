@@ -12,12 +12,15 @@ enum UpdateTarget { buffer, version }
 ///
 /// 上传由对话框自己发起：成功后关闭并弹一条提示；失败时控制器已经 push 过
 /// 错误消息，对话框留在原地让用户重试。
-Future<UpdateTarget?> showUpdateOptionDialog(
+///
+/// 返回“上传至版本”时服务端新建的**版本名**（调用方要切过去并刷新版本树）；
+/// 上传到缓冲区、没有任务或上传失败时返回 `null`。
+Future<String?> showUpdateOptionDialog(
   BuildContext context, {
   required FileBrowserController controller,
   required BufferController bufferController,
 }) {
-  return showGeneralDialog<UpdateTarget>(
+  return showGeneralDialog<String>(
     context: context,
     // 上传中不允许点遮罩关掉：任务已经发出去了，界面却当成“取消”会更糟。
     barrierDismissible: false,
@@ -65,12 +68,22 @@ class _UpdateOptionDialogState extends State<UpdateOptionDialog> {
     setState(() => _busy = true);
 
     final l10n = AppLocalizations.of(context);
-    var uploaded = false;
+    var submitted = false;
+    String? newVersion;
     try {
-      uploaded = switch (target) {
-        UpdateTarget.buffer => await widget.controller.uploadToBuffer(),
-        UpdateTarget.version => await widget.controller.upload(),
-      };
+      if (target == UpdateTarget.buffer) {
+        submitted = await widget.controller.uploadToBuffer();
+        if (submitted) {
+          // 缓冲区里多了一批任务：先把待发布数量刷新出来，再关对话框。
+          await widget.bufferController.refresh(
+            widget.controller.currentVersion,
+          );
+        }
+      } else {
+        // 上传至版本会生成一个新版本，返回它的名字给调用方切换。
+        newVersion = await widget.controller.upload();
+        submitted = newVersion != null;
+      }
     } catch (_) {
       // 具体错误已由 controller 统一弹提示，这里只恢复可点状态。
       if (mounted) {
@@ -82,15 +95,8 @@ class _UpdateOptionDialogState extends State<UpdateOptionDialog> {
     if (!mounted) {
       return;
     }
-    if (uploaded && target == UpdateTarget.buffer) {
-      // 缓冲区里多了一批任务：先把待发布数量刷新出来，再关对话框。
-      await widget.bufferController.refresh(widget.controller.currentVersion);
-      if (!mounted) {
-        return;
-      }
-    }
-    Navigator.of(context).pop(target);
-    if (!uploaded) {
+    Navigator.of(context).pop(newVersion);
+    if (!submitted) {
       return;
     }
     MsgStackData().push(

@@ -41,6 +41,14 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// 提交入口：按钮点击与回车键共用，避免提交中被重复触发。
+  Future<void> _submit() async {
+    if (_auth.submitting) {
+      return;
+    }
+    await _login();
+  }
+
   Future<void> _login() async {
     final outcome = await _auth.login(_controller.text);
     if (!mounted) {
@@ -118,6 +126,8 @@ class _LoginPageState extends State<LoginPage> {
                         child: TextField(
                           obscureText: _obscureText,
                           controller: _controller,
+                          textInputAction: TextInputAction.go,
+                          onSubmitted: (_) => _submit(),
                           decoration: InputDecoration(
                             hintText: l10n.loginTextfieldPlaceholder,
                             hintStyle: const TextStyle(color: Colors.black54),
@@ -150,7 +160,7 @@ class _LoginPageState extends State<LoginPage> {
                     width: 400,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: _auth.submitting ? null : _login,
+                      onPressed: _auth.submitting ? null : _submit,
                       child: _auth.submitting
                           ? const SizedBox(
                               width: 22,

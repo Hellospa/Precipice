@@ -18,6 +18,8 @@ class FileManager extends StatefulWidget {
     super.key,
     required this.controller,
     required this.bufferController,
+    this.onVersionCreated,
+    this.onEditFile,
   });
 
   /// 由 Manager 持有，方便版本切换时驱动文件列表刷新。
@@ -25,6 +27,12 @@ class FileManager extends StatefulWidget {
 
   /// 上传缓冲区状态（当前版本还没发布到版本的改动）。
   final BufferController bufferController;
+
+  /// 上传/发布产生了新版本时回调：由 Manager 刷新版本树并选中新版本。
+  final Future<void> Function(String version)? onVersionCreated;
+
+  /// 右键「编辑」文件时回调（版本内完整路径）：由 Manager 打开文本编辑视图。
+  final ValueChanged<String>? onEditFile;
 
   @override
   _FileManagerState createState() => _FileManagerState();
@@ -115,7 +123,7 @@ class _FileManagerState extends State<FileManager> {
   // 右键菜单
   // ---------------------------------------------------------------------------
 
-  /// 文件 tile 的菜单：切换同步模式 + 复制路径 + 删除。
+  /// 文件 tile 的菜单：切换同步模式 + 编辑 + 复制路径 + 删除。
   List<TileMenuItem> _fileMenuItems(ElementData file) {
     final l10n = AppLocalizations.of(context);
     final path = joinPath(_browser.currentDirectory, file.name);
@@ -130,6 +138,12 @@ class _FileManagerState extends State<FileManager> {
         ),
       const TileMenuItem.divider(),
       TileMenuItem.header(l10n.tileMenuActions),
+      if (widget.onEditFile != null)
+        TileMenuItem.action(
+          l10n.tileMenuEdit,
+          leading: _menuIcon(Icons.edit_note_rounded),
+          onSelected: () => widget.onEditFile!(path),
+        ),
       TileMenuItem.action(
         l10n.tileMenuCopyPath,
         leading: _menuIcon(Icons.copy_rounded),
@@ -231,16 +245,39 @@ class _FileManagerState extends State<FileManager> {
     MsgStackData().push(MessageType.info, l10n.tileMenuCopied);
   }
 
-  /// 打开缓冲区面板；发布成功后版本内容变了，文件列表要重新拉一次。
+  /// 打开缓冲区面板；发布成功会生成新版本，要切过去并刷新版本树。
   Future<void> _showBufferDialog() async {
-    final published = await showBufferDialog(
+    final newVersion = await showBufferDialog(
       context,
       buffer: _buffer,
       version: _browser.currentVersion,
     );
-    if (published == true && mounted) {
-      await _browser.reload();
+    await _applyCreatedVersion(newVersion);
+  }
+
+  /// 打开上传选项框；“上传至版本”成功后同样会生成新版本。
+  Future<void> _showUpdateDialog() async {
+    final newVersion = await showUpdateOptionDialog(
+      context,
+      controller: _browser,
+      bufferController: _buffer,
+    );
+    await _applyCreatedVersion(newVersion);
+  }
+
+  /// 切到服务端刚生成的版本，并让 Manager 刷新版本树。
+  ///
+  /// 上传/发布接口返回的版本名就是新版本的唯一来源；本方法只负责把它落到
+  /// 文件浏览器与本地缓存，再通知上层。
+  Future<void> _applyCreatedVersion(String? version) async {
+    if (version == null || version.isEmpty || !mounted) {
+      return;
     }
+    await _browser.setVersion(version);
+    if (!mounted) {
+      return;
+    }
+    await widget.onVersionCreated?.call(version);
   }
 
   Widget _syncModeDot(SyncMode mode) {
@@ -523,11 +560,7 @@ class _FileManagerState extends State<FileManager> {
           _toolbarTooltip(
             l10n.managerToolUpload,
             PrecipiceIconButton(
-              onPressed: () => showUpdateOptionDialog(
-                context,
-                controller: _browser,
-                bufferController: _buffer,
-              ),
+              onPressed: _showUpdateDialog,
               child: Image.asset(
                 'assets/images/manager/upload.png',
                 width: 30,

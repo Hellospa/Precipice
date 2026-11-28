@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/buffer_store.dart';
+import 'package:pre_server/https_config.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/server_logger.dart';
 import 'package:pre_server/sync.dart';
@@ -10,8 +11,14 @@ import 'package:share/share.dart';
 
 ServerContext globalContext = ServerContext();
 
-/// 当前 HTTP 服务器实例，关闭流程结束时用于停止监听。
+/// 当前 HTTP(S) 服务器实例，关闭流程结束时用于停止监听。
 HttpServer? _httpServer;
+
+/// config.toml 里的 `[https]` 配置；null 表示按 HTTP 监听（默认）。
+HttpsConfig? _https;
+
+/// 由 [_https] 构造的 TLS 上下文，非空时 `serve` 会用 HTTPS 监听。
+SecurityContext? _securityContext;
 
 /// pcli 控制通道（IPC）：仅当由 pcli 启动（环境变量 PCLI_CONTROL=1）时启用。
 /// 只监听本机回环地址，并通过随机令牌认证，其他进程无法直接触发。
@@ -27,6 +34,9 @@ Future<void> init(InternetAddress address, int port) async {
   // 上传缓冲区：和版本索引同目录，里面只有“还没发布到版本”的任务。
   final bufferStore = BufferStore('base')..open();
   final config = loadConfig();
+  // 先校验并加载 TLS 配置：配错了就在碰 base/ 里的数据之前失败。
+  _https = HttpsConfig.fromConfig(config);
+  _securityContext = _https?.toSecurityContext();
   if (!checkBaseInitialized()) {
     indexer = IndexerDatabase('base')..init();
     final date = DateTime.now();
@@ -49,7 +59,9 @@ Future<void> init(InternetAddress address, int port) async {
     ..addData('blob', blobStore)
     ..addData('buffer', bufferStore)
     ..addData('indexer', indexer);
-  serverLogger.log('server initialized on port $port');
+  serverLogger.log(
+    'server initialized on port $port (${_https == null ? 'http' : 'https'})',
+  );
   _watchSignals();
   await _startControlChannel();
 }
@@ -62,8 +74,18 @@ Future<HttpServer> run(
   final serverHandler = handler.use(
     provider<ServerContext>((_) => globalContext),
   );
-  final server = await serve(serverHandler, address, port);
+  // securityContext 非空时，dart_frog 的 serve 会调用 HttpServer.bindSecure，
+  // 同一个端口直接说 HTTPS；为空则保持原来的 HTTP 行为。
+  final server = await serve(
+    serverHandler,
+    address,
+    port,
+    securityContext: _securityContext,
+  );
   _httpServer = server;
+  serverLogger.log(
+    '${_https == null ? 'HTTP' : 'HTTPS'} listening on port ${server.port}',
+  );
   return server;
 }
 

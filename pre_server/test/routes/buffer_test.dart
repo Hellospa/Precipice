@@ -29,6 +29,14 @@ void main() {
     tempDir = Directory.systemTemp.createTempSync('buffer_route_test');
     indexer = IndexerDatabase(tempDir.path)..init();
     indexer.currentVersion = 'v1';
+    indexer.versionData = [
+      VersionData(
+        version: 'v1',
+        description: 'base',
+        timestamp: DateTime(2026),
+        childVersions: [],
+      ),
+    ];
     indexer
       ..addFile('v1', 'mods/a.jar', 'hash-a')
       ..addFile('v1', 'mods/sub/b.jar', 'hash-b');
@@ -174,18 +182,24 @@ void main() {
     expect(versions, containsAll(['v1', 'v2']));
   });
 
-  test('publish 把缓冲区写进版本并清空缓冲区', () async {
+  test('publish 生成新版本并清空缓冲区，原版本保持不变', () async {
     await update([
       FileTask('mods/new.jar', FileTaskType.add, Uint8List.fromList([1, 2])),
     ]);
 
     final data = await dataOf(await publish(version: 'v1'));
-    expect(data[WireKey.version], 'v1');
+    final version = data[WireKey.version] as String;
+    expect(version, startsWith('update-'));
     expect(data[WireKey.applied], 1);
 
-    final hash = indexer.getBlobHash('v1', 'mods/new.jar');
+    // 新版本里有改动，原版本没有。
+    final hash = indexer.getBlobHash(version, 'mods/new.jar');
     expect(hash, isNotNull);
     expect(blob.getFile(hash!)!.readAsBytesSync(), [1, 2]);
+    expect(indexer.getBlobHash('v1', 'mods/new.jar'), isNull);
+    // 版本树多了节点，当前版本指向它。
+    expect(indexer.versionData.map((v) => v.version), ['v1', version]);
+    expect(indexer.currentVersion, version);
     expect(buffer.pendingTasks('v1'), isEmpty);
   });
 
@@ -194,20 +208,25 @@ void main() {
       FileTask('mods', FileTaskType.delete, Uint8List(0)),
     ]);
 
-    await publish(version: 'v1');
+    final data = await dataOf(await publish(version: 'v1'));
+    final version = data[WireKey.version] as String;
 
-    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNull);
-    expect(indexer.getBlobHash('v1', 'mods/sub/b.jar'), isNull);
+    expect(indexer.getBlobHash(version, 'mods/a.jar'), isNull);
+    expect(indexer.getBlobHash(version, 'mods/sub/b.jar'), isNull);
+    // 原版本仍然完整。
+    expect(indexer.getBlobHash('v1', 'mods/a.jar'), 'hash-a');
   });
 
-  test('publish 的同步模式任务直接改版本里的行', () async {
+  test('publish 的同步模式任务写进新版本', () async {
     await update([
       FileTask('mods/a.jar', FileTaskType.changeSyncMode, _text('ignore')),
     ]);
 
-    await publish(version: 'v1');
+    final data = await dataOf(await publish(version: 'v1'));
+    final version = data[WireKey.version] as String;
 
-    expect(indexer.syncModeOf('v1', 'mods/a.jar'), SyncMode.ignore);
+    expect(indexer.syncModeOf(version, 'mods/a.jar'), SyncMode.ignore);
+    expect(indexer.syncModeOf('v1', 'mods/a.jar'), isNot(SyncMode.ignore));
   });
 
   test('缓冲区按版本隔离，发布会清空对应版本', () async {
@@ -218,17 +237,20 @@ void main() {
       FileTask('mods/b.jar', FileTaskType.add, _text('b')),
     ], version: 'v2');
 
-    await publish(version: 'v1');
+    final data = await dataOf(await publish(version: 'v1'));
+    final version = data[WireKey.version] as String;
 
     expect(buffer.pendingTasks('v1'), isEmpty);
     expect(buffer.pendingTasks('v2'), hasLength(1));
-    expect(indexer.getBlobHash('v1', 'mods/a.jar'), isNotNull);
+    expect(indexer.getBlobHash(version, 'mods/a.jar'), isNotNull);
     expect(indexer.getBlobHash('v2', 'mods/b.jar'), isNull);
   });
 
-  test('publish 空缓冲区返回 applied 0', () async {
+  test('publish 空缓冲区返回 applied 0，不生成新版本', () async {
     final data = await dataOf(await publish(version: 'v1'));
     expect(data[WireKey.applied], 0);
+    expect(data[WireKey.version], 'v1');
+    expect(indexer.versionData.length, 1);
   });
 
   test('discard 返回丢弃数量并清空缓冲区', () async {

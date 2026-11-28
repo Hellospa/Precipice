@@ -212,6 +212,78 @@ abstract class AppLocalizations {
   /// **'Redo'**
   String get managerToolRedo;
 
+  /// No description provided for @managerSplitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, double-click to reset'**
+  String get managerSplitHint;
+
+  /// No description provided for @editorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get editorSave;
+
+  /// No description provided for @editorSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to pending changes; click Upload to apply.'**
+  String get editorSaved;
+
+  /// No description provided for @editorClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get editorClose;
+
+  /// No description provided for @editorBinaryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Binary files cannot be edited'**
+  String get editorBinaryMessage;
+
+  /// No description provided for @editorBinaryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it with a suitable tool on your machine.'**
+  String get editorBinaryHint;
+
+  /// No description provided for @editorTooLargeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too large to edit here.'**
+  String get editorTooLargeMessage;
+
+  /// No description provided for @editorLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load the file.'**
+  String get editorLoadFailed;
+
+  /// No description provided for @editorRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get editorRetry;
+
+  /// No description provided for @editorUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get editorUnsavedTitle;
+
+  /// No description provided for @editorUnsavedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are not saved and will be lost if you close now.'**
+  String get editorUnsavedMessage;
+
+  /// No description provided for @editorDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get editorDiscard;
+
   /// No description provided for @versionViewTitle.
   ///
   /// In en, this message translates to:
@@ -223,6 +295,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'unknown version'**
   String get unknownVersion;
+
+  /// No description provided for @versionRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get versionRunning;
+
+  /// No description provided for @versionMenuSetRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as running version'**
+  String get versionMenuSetRunning;
+
+  /// No description provided for @versionMenuDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this version and its descendants'**
+  String get versionMenuDelete;
+
+  /// No description provided for @versionDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete version'**
+  String get versionDeleteTitle;
+
+  /// No description provided for @versionDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes \"{version}\" and every version derived from it ({total} in total). This cannot be undone.'**
+  String versionDeleteMessage(String version, int total);
+
+  /// No description provided for @versionDeleteMessageSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes version \"{version}\". This cannot be undone.'**
+  String versionDeleteMessageSingle(String version);
+
+  /// No description provided for @versionDeleteRunningWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The running version is inside this range; it will fall back to the nearest surviving version.'**
+  String get versionDeleteRunningWarning;
+
+  /// No description provided for @versionDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get versionDeleteConfirm;
+
+  /// No description provided for @versionDeleteSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} version(s).'**
+  String versionDeleteSuccess(int count);
+
+  /// No description provided for @versionSetRunningSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Version \"{version}\" is now the running version.'**
+  String versionSetRunningSuccess(String version);
 
   /// No description provided for @syncModeMust.
   ///
@@ -295,6 +427,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Actions'**
   String get tileMenuActions;
+
+  /// No description provided for @tileMenuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get tileMenuEdit;
 
   /// No description provided for @tileMenuCopyPath.
   ///
@@ -401,13 +539,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateToBufferTip.
   ///
   /// In en, this message translates to:
-  /// **'After uploading to the buffer, the client will not sync the files immediately. The buffered content must be published to a version for it to take effect.'**
+  /// **'After uploading to the buffer, clients will not sync immediately. Publishing the buffer creates a new version with those changes.'**
   String get updateToBufferTip;
 
   /// No description provided for @updateToBufferSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded to the buffer. Clients will sync it after it is published to a version.'**
+  /// **'Uploaded to the buffer. Publishing it will create a new version for clients to sync.'**
   String get updateToBufferSuccess;
 
   /// No description provided for @updateToVersion.
@@ -419,13 +557,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateToVersionTip.
   ///
   /// In en, this message translates to:
-  /// **'After uploading to a version, the client will sync the files immediately. A version will be generated upon publishing.'**
+  /// **'Uploading creates a new version based on the current one; clients will sync the new version immediately.'**
   String get updateToVersionTip;
 
   /// No description provided for @updateToVersionSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Uploaded to the version. Clients will sync the files immediately.'**
+  /// **'Created a new version. Clients will sync it immediately.'**
   String get updateToVersionSuccess;
 
   /// No description provided for @bufferTitle.
@@ -467,13 +605,13 @@ abstract class AppLocalizations {
   /// No description provided for @bufferPublishTitle.
   ///
   /// In en, this message translates to:
-  /// **'Publish to version'**
+  /// **'Publish to new version'**
   String get bufferPublishTitle;
 
   /// No description provided for @bufferPublishMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will write {count} changes into version {version}. Clients will sync immediately.'**
+  /// **'This will create a new version based on {version} and write {count} changes into it. Clients will sync immediately.'**
   String bufferPublishMessage(int count, String version);
 
   /// No description provided for @bufferDiscardTitle.
@@ -491,7 +629,7 @@ abstract class AppLocalizations {
   /// No description provided for @bufferPublishSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Published {count} changes to version {version}.'**
+  /// **'Published {count} changes to new version {version}.'**
   String bufferPublishSuccess(int count, String version);
 
   /// No description provided for @bufferDiscardSuccess.

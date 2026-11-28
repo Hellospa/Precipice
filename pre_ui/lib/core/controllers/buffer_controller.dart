@@ -79,13 +79,35 @@ class BufferController extends ChangeNotifier {
     }
   }
 
-  /// 把当前版本的缓冲区发布到版本，返回实际应用的任务数。
-  Future<int> publish() => _run(_repository.publishBuffer);
+  /// 把当前版本的缓冲区发布到一个**新版本**。
+  ///
+  /// 返回 `(applied: 应用的任务数, version: 新版本名)`。成功后本控制器跟着切到
+  /// 新版本（缓冲区按版本分桶，新版本自然是空的）；文件浏览器与版本树的切换
+  /// 由调用方处理。
+  Future<({int applied, String version})> publish() async {
+    if (_version.isEmpty || _busy) {
+      return (applied: 0, version: _version);
+    }
+    _busy = true;
+    _notify();
+    try {
+      final result = await _repository.publishBuffer(version: _version);
+      final version = result.version.isEmpty ? _version : result.version;
+      await refresh(version);
+      return (applied: result.applied, version: version);
+    } on ApiException catch (error) {
+      MsgStackData().pushError(error);
+      rethrow;
+    } finally {
+      _busy = false;
+      _notify();
+    }
+  }
 
   /// 丢弃当前版本的缓冲区，返回被丢掉的任务数。
   Future<int> discard() => _run(_repository.discardBuffer);
 
-  /// 发布/丢弃共用：置忙、执行、成功后刷新缓冲区。
+  /// 丢弃专用：置忙、执行、成功后刷新缓冲区。
   Future<int> _run(Future<int> Function({String? version}) action) async {
     if (_version.isEmpty || _busy) {
       return 0;
