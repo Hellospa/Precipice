@@ -9,6 +9,11 @@ class ServerContext {
   Map<String, dynamic> config = {};
   Set<String> allowedTokens = {};
 
+  /// 高级设置二次验证签发的短期 token -> 过期时间。
+  ///
+  /// 只存在内存里：服务端重启后需要重新输密码，符合“高级操作临时授权”的语义。
+  final Map<String, DateTime> elevationTokens = {};
+
   /// the data that is stored in the server context.
   /// They don't need to be saved to a file. They are stored in memory.
   Map<String, dynamic> data = {};

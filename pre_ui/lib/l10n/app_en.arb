@@ -34,6 +34,105 @@
   "editorUnsavedTitle": "Discard changes?",
   "editorUnsavedMessage": "Your changes are not saved and will be lost if you close now.",
   "editorDiscard": "Discard",
+
+  "sidebarManager": "Manager",
+  "sidebarDashboard": "Dashboard",
+  "sidebarSettings": "Settings",
+  "dashboardPlaceholder": "Runtime status and statistics will appear here.",
+
+  "settingsTitle": "Settings",
+  "settingsSubtitle": "These preferences stay on this device and are not synced.",
+  "settingsGeneralSection": "General",
+  "settingsEditorSection": "Editor",
+  "settingsAccountSection": "Account",
+  "settingsDangerSection": "Danger zone",
+  "settingsLanguageTitle": "Language",
+  "settingsLanguageHint": "Changes apply immediately. Currently showing: {language}.",
+  "@settingsLanguageHint": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanguageSystem": "Follow system",
+  "settingsEditorFontSizeTitle": "Font size",
+  "settingsEditorFontSizeHint": "Only affects the text editor. Default is 12 px.",
+  "settingsFontSizeDecrease": "Decrease font size",
+  "settingsFontSizeIncrease": "Increase font size",
+  "settingsEditorLineHeightTitle": "Line height",
+  "settingsEditorLineHeightHint": "Vertical spacing between lines. Default is 1.4.",
+  "settingsEditorPreview": "Preview",
+  "settingsLogoutTitle": "Sign out",
+  "settingsLogoutHint": "Clears the local token; you will need the admin password again.",
+  "settingsLogoutConfirmTitle": "Sign out?",
+  "settingsLogoutConfirmMessage": "You will need the admin password again. Pending uploads and unsaved edits will be lost.",
+  "settingsLogoutConfirm": "Sign out",
+  "settingsResetTitle": "Reset all settings",
+  "settingsResetHint": "Restores language and editor defaults. Files are not affected.",
+  "settingsResetConfirmTitle": "Reset all settings?",
+  "settingsResetConfirmMessage": "Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.",
+  "settingsResetConfirm": "Reset",
+  "settingsResetDone": "Settings restored to defaults.",
+
+  "settingsAdvancedSection": "Advanced",
+  "settingsAdvancedLockedTitle": "Administrator password required",
+  "settingsAdvancedLockedHint": "Click to unlock advanced operations",
+  "settingsAdvancedLockedValue": "Hidden until verified",
+  "settingsAdvancedUnlockTitle": "Verify administrator password",
+  "settingsAdvancedUnlockMessage": "Advanced operations can change server configuration or scan directories. Re-enter the administrator password to continue.",
+  "settingsAdvancedPasswordLabel": "Administrator password",
+  "settingsAdvancedUnlockAction": "Unlock",
+  "settingsAdvancedWrongPassword": "Incorrect administrator password. Try again.",
+  "settingsAdvancedSessionExpired": "Verification expired. Enter the administrator password again.",
+  "settingsAdvancedLoading": "Reading server configuration…",
+  "settingsAdvancedMinecraftDirTitle": "Minecraft directory",
+  "settingsAdvancedMinecraftDirHint": "copyFrom reads files from here.",
+  "settingsAdvancedEdit": "Edit",
+  "settingsAdvancedCoveredDirsTitle": "Covered directories",
+  "settingsAdvancedCoveredDirsHint": "The next copyFrom only scans these subdirectories.",
+  "settingsAdvancedManage": "Manage",
+  "settingsAdvancedEmptyDirs": "No covered directories yet.",
+  "settingsAdvancedRunCopyFromTitle": "Rescan and create version",
+  "settingsAdvancedRunCopyFromHint": "Runs copyFrom with the current configuration. The new version is not set as running automatically.",
+  "settingsAdvancedRun": "Run",
+  "settingsAdvancedRunning": "Scanning…",
+  "settingsAdvancedCopyFromConfirmTitle": "Rescan and create version?",
+  "settingsAdvancedCopyFromConfirmMessage": "This scans the covered directories under \"{path}\" and writes the files into a new version. It may take several minutes. The new version is not set as running automatically.",
+  "@settingsAdvancedCopyFromConfirmMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAdvancedCopyFromDone": "Created version {version}. Refresh the version tree in Manager to see it.",
+  "@settingsAdvancedCopyFromDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAdvancedCopyFromUnchanged": "No content changed; no new version was created.",
+  "settingsAdvancedSessionTitle": "Advanced access",
+  "settingsAdvancedSessionHint": "Verified. Locks automatically after 10 minutes.",
+  "settingsAdvancedLock": "Lock",
+  "settingsAdvancedDirsDialogTitle": "Covered directories",
+  "settingsAdvancedDirInputHint": "For example config or shaderpacks",
+  "settingsAdvancedAdd": "Add",
+  "settingsAdvancedDone": "Done",
+  "settingsAdvancedRemove": "Remove",
+  "settingsAdvancedKeepOneDir": "Keep at least one covered directory.",
+  "settingsAdvancedMinecraftDirDialogTitle": "Edit Minecraft directory",
+  "settingsAdvancedMinecraftDirInputHint": "Directory path on the server",
+  "settingsAdvancedSave": "Save",
+  "settingsAdvancedDirSaved": "Minecraft directory updated.",
+  "settingsAdvancedInvalidInput": "Invalid input: the directory does not exist or the path is not allowed.",
+  "settingsAdvancedNotFound": "The target does not exist. Refresh and try again.",
+  "settingsAdvancedNetworkError": "Could not reach the server. Check that it is running.",
+  "settingsAdvancedFailed": "The operation failed. Try again later.",
+  "settingsAdvancedTimeout": "Request timed out. The server may still be working; check the version tree later.",
   "versionViewTitle": "Version View",
   "unknownVersion": "unknown version",
   "versionRunning": "Running",

@@ -284,6 +284,456 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get editorDiscard;
 
+  /// No description provided for @sidebarManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager'**
+  String get sidebarManager;
+
+  /// No description provided for @sidebarDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get sidebarDashboard;
+
+  /// No description provided for @sidebarSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get sidebarSettings;
+
+  /// No description provided for @dashboardPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime status and statistics will appear here.'**
+  String get dashboardPlaceholder;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These preferences stay on this device and are not synced.'**
+  String get settingsSubtitle;
+
+  /// No description provided for @settingsGeneralSection.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneralSection;
+
+  /// No description provided for @settingsEditorSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get settingsEditorSection;
+
+  /// No description provided for @settingsAccountSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get settingsAccountSection;
+
+  /// No description provided for @settingsDangerSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Danger zone'**
+  String get settingsDangerSection;
+
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @settingsLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply immediately. Currently showing: {language}.'**
+  String settingsLanguageHint(String language);
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow system'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @settingsEditorFontSizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get settingsEditorFontSizeTitle;
+
+  /// No description provided for @settingsEditorFontSizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only affects the text editor. Default is 12 px.'**
+  String get settingsEditorFontSizeHint;
+
+  /// No description provided for @settingsFontSizeDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease font size'**
+  String get settingsFontSizeDecrease;
+
+  /// No description provided for @settingsFontSizeIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase font size'**
+  String get settingsFontSizeIncrease;
+
+  /// No description provided for @settingsEditorLineHeightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Line height'**
+  String get settingsEditorLineHeightTitle;
+
+  /// No description provided for @settingsEditorLineHeightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical spacing between lines. Default is 1.4.'**
+  String get settingsEditorLineHeightHint;
+
+  /// No description provided for @settingsEditorPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get settingsEditorPreview;
+
+  /// No description provided for @settingsLogoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get settingsLogoutTitle;
+
+  /// No description provided for @settingsLogoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears the local token; you will need the admin password again.'**
+  String get settingsLogoutHint;
+
+  /// No description provided for @settingsLogoutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out?'**
+  String get settingsLogoutConfirmTitle;
+
+  /// No description provided for @settingsLogoutConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You will need the admin password again. Pending uploads and unsaved edits will be lost.'**
+  String get settingsLogoutConfirmMessage;
+
+  /// No description provided for @settingsLogoutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get settingsLogoutConfirm;
+
+  /// No description provided for @settingsResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all settings'**
+  String get settingsResetTitle;
+
+  /// No description provided for @settingsResetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Restores language and editor defaults. Files are not affected.'**
+  String get settingsResetHint;
+
+  /// No description provided for @settingsResetConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all settings?'**
+  String get settingsResetConfirmTitle;
+
+  /// No description provided for @settingsResetConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.'**
+  String get settingsResetConfirmMessage;
+
+  /// No description provided for @settingsResetConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get settingsResetConfirm;
+
+  /// No description provided for @settingsResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings restored to defaults.'**
+  String get settingsResetDone;
+
+  /// No description provided for @settingsAdvancedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get settingsAdvancedSection;
+
+  /// No description provided for @settingsAdvancedLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator password required'**
+  String get settingsAdvancedLockedTitle;
+
+  /// No description provided for @settingsAdvancedLockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to unlock advanced operations'**
+  String get settingsAdvancedLockedHint;
+
+  /// No description provided for @settingsAdvancedLockedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden until verified'**
+  String get settingsAdvancedLockedValue;
+
+  /// No description provided for @settingsAdvancedUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify administrator password'**
+  String get settingsAdvancedUnlockTitle;
+
+  /// No description provided for @settingsAdvancedUnlockMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced operations can change server configuration or scan directories. Re-enter the administrator password to continue.'**
+  String get settingsAdvancedUnlockMessage;
+
+  /// No description provided for @settingsAdvancedPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator password'**
+  String get settingsAdvancedPasswordLabel;
+
+  /// No description provided for @settingsAdvancedUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get settingsAdvancedUnlockAction;
+
+  /// No description provided for @settingsAdvancedWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect administrator password. Try again.'**
+  String get settingsAdvancedWrongPassword;
+
+  /// No description provided for @settingsAdvancedSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification expired. Enter the administrator password again.'**
+  String get settingsAdvancedSessionExpired;
+
+  /// No description provided for @settingsAdvancedLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading server configuration…'**
+  String get settingsAdvancedLoading;
+
+  /// No description provided for @settingsAdvancedMinecraftDirTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Minecraft directory'**
+  String get settingsAdvancedMinecraftDirTitle;
+
+  /// No description provided for @settingsAdvancedMinecraftDirHint.
+  ///
+  /// In en, this message translates to:
+  /// **'copyFrom reads files from here.'**
+  String get settingsAdvancedMinecraftDirHint;
+
+  /// No description provided for @settingsAdvancedEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get settingsAdvancedEdit;
+
+  /// No description provided for @settingsAdvancedCoveredDirsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Covered directories'**
+  String get settingsAdvancedCoveredDirsTitle;
+
+  /// No description provided for @settingsAdvancedCoveredDirsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The next copyFrom only scans these subdirectories.'**
+  String get settingsAdvancedCoveredDirsHint;
+
+  /// No description provided for @settingsAdvancedManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get settingsAdvancedManage;
+
+  /// No description provided for @settingsAdvancedEmptyDirs.
+  ///
+  /// In en, this message translates to:
+  /// **'No covered directories yet.'**
+  String get settingsAdvancedEmptyDirs;
+
+  /// No description provided for @settingsAdvancedRunCopyFromTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan and create version'**
+  String get settingsAdvancedRunCopyFromTitle;
+
+  /// No description provided for @settingsAdvancedRunCopyFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs copyFrom with the current configuration. The new version is not set as running automatically.'**
+  String get settingsAdvancedRunCopyFromHint;
+
+  /// No description provided for @settingsAdvancedRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get settingsAdvancedRun;
+
+  /// No description provided for @settingsAdvancedRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning…'**
+  String get settingsAdvancedRunning;
+
+  /// No description provided for @settingsAdvancedCopyFromConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan and create version?'**
+  String get settingsAdvancedCopyFromConfirmTitle;
+
+  /// No description provided for @settingsAdvancedCopyFromConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This scans the covered directories under \"{path}\" and writes the files into a new version. It may take several minutes. The new version is not set as running automatically.'**
+  String settingsAdvancedCopyFromConfirmMessage(String path);
+
+  /// No description provided for @settingsAdvancedCopyFromDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Created version {version}. Refresh the version tree in Manager to see it.'**
+  String settingsAdvancedCopyFromDone(String version);
+
+  /// No description provided for @settingsAdvancedCopyFromUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'No content changed; no new version was created.'**
+  String get settingsAdvancedCopyFromUnchanged;
+
+  /// No description provided for @settingsAdvancedSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced access'**
+  String get settingsAdvancedSessionTitle;
+
+  /// No description provided for @settingsAdvancedSessionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified. Locks automatically after 10 minutes.'**
+  String get settingsAdvancedSessionHint;
+
+  /// No description provided for @settingsAdvancedLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get settingsAdvancedLock;
+
+  /// No description provided for @settingsAdvancedDirsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Covered directories'**
+  String get settingsAdvancedDirsDialogTitle;
+
+  /// No description provided for @settingsAdvancedDirInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example config or shaderpacks'**
+  String get settingsAdvancedDirInputHint;
+
+  /// No description provided for @settingsAdvancedAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get settingsAdvancedAdd;
+
+  /// No description provided for @settingsAdvancedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get settingsAdvancedDone;
+
+  /// No description provided for @settingsAdvancedRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get settingsAdvancedRemove;
+
+  /// No description provided for @settingsAdvancedKeepOneDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep at least one covered directory.'**
+  String get settingsAdvancedKeepOneDir;
+
+  /// No description provided for @settingsAdvancedMinecraftDirDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Minecraft directory'**
+  String get settingsAdvancedMinecraftDirDialogTitle;
+
+  /// No description provided for @settingsAdvancedMinecraftDirInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Directory path on the server'**
+  String get settingsAdvancedMinecraftDirInputHint;
+
+  /// No description provided for @settingsAdvancedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get settingsAdvancedSave;
+
+  /// No description provided for @settingsAdvancedDirSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Minecraft directory updated.'**
+  String get settingsAdvancedDirSaved;
+
+  /// No description provided for @settingsAdvancedInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid input: the directory does not exist or the path is not allowed.'**
+  String get settingsAdvancedInvalidInput;
+
+  /// No description provided for @settingsAdvancedNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The target does not exist. Refresh and try again.'**
+  String get settingsAdvancedNotFound;
+
+  /// No description provided for @settingsAdvancedNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check that it is running.'**
+  String get settingsAdvancedNetworkError;
+
+  /// No description provided for @settingsAdvancedFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation failed. Try again later.'**
+  String get settingsAdvancedFailed;
+
+  /// No description provided for @settingsAdvancedTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out. The server may still be working; check the version tree later.'**
+  String get settingsAdvancedTimeout;
+
   /// No description provided for @versionViewTitle.
   ///
   /// In en, this message translates to:

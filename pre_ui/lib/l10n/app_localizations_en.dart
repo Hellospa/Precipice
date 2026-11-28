@@ -104,6 +104,263 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDiscard => 'Discard';
 
   @override
+  String get sidebarManager => 'Manager';
+
+  @override
+  String get sidebarDashboard => 'Dashboard';
+
+  @override
+  String get sidebarSettings => 'Settings';
+
+  @override
+  String get dashboardPlaceholder =>
+      'Runtime status and statistics will appear here.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSubtitle =>
+      'These preferences stay on this device and are not synced.';
+
+  @override
+  String get settingsGeneralSection => 'General';
+
+  @override
+  String get settingsEditorSection => 'Editor';
+
+  @override
+  String get settingsAccountSection => 'Account';
+
+  @override
+  String get settingsDangerSection => 'Danger zone';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String settingsLanguageHint(String language) {
+    return 'Changes apply immediately. Currently showing: $language.';
+  }
+
+  @override
+  String get settingsLanguageSystem => 'Follow system';
+
+  @override
+  String get settingsEditorFontSizeTitle => 'Font size';
+
+  @override
+  String get settingsEditorFontSizeHint =>
+      'Only affects the text editor. Default is 12 px.';
+
+  @override
+  String get settingsFontSizeDecrease => 'Decrease font size';
+
+  @override
+  String get settingsFontSizeIncrease => 'Increase font size';
+
+  @override
+  String get settingsEditorLineHeightTitle => 'Line height';
+
+  @override
+  String get settingsEditorLineHeightHint =>
+      'Vertical spacing between lines. Default is 1.4.';
+
+  @override
+  String get settingsEditorPreview => 'Preview';
+
+  @override
+  String get settingsLogoutTitle => 'Sign out';
+
+  @override
+  String get settingsLogoutHint =>
+      'Clears the local token; you will need the admin password again.';
+
+  @override
+  String get settingsLogoutConfirmTitle => 'Sign out?';
+
+  @override
+  String get settingsLogoutConfirmMessage =>
+      'You will need the admin password again. Pending uploads and unsaved edits will be lost.';
+
+  @override
+  String get settingsLogoutConfirm => 'Sign out';
+
+  @override
+  String get settingsResetTitle => 'Reset all settings';
+
+  @override
+  String get settingsResetHint =>
+      'Restores language and editor defaults. Files are not affected.';
+
+  @override
+  String get settingsResetConfirmTitle => 'Reset all settings?';
+
+  @override
+  String get settingsResetConfirmMessage =>
+      'Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.';
+
+  @override
+  String get settingsResetConfirm => 'Reset';
+
+  @override
+  String get settingsResetDone => 'Settings restored to defaults.';
+
+  @override
+  String get settingsAdvancedSection => 'Advanced';
+
+  @override
+  String get settingsAdvancedLockedTitle => 'Administrator password required';
+
+  @override
+  String get settingsAdvancedLockedHint =>
+      'Click to unlock advanced operations';
+
+  @override
+  String get settingsAdvancedLockedValue => 'Hidden until verified';
+
+  @override
+  String get settingsAdvancedUnlockTitle => 'Verify administrator password';
+
+  @override
+  String get settingsAdvancedUnlockMessage =>
+      'Advanced operations can change server configuration or scan directories. Re-enter the administrator password to continue.';
+
+  @override
+  String get settingsAdvancedPasswordLabel => 'Administrator password';
+
+  @override
+  String get settingsAdvancedUnlockAction => 'Unlock';
+
+  @override
+  String get settingsAdvancedWrongPassword =>
+      'Incorrect administrator password. Try again.';
+
+  @override
+  String get settingsAdvancedSessionExpired =>
+      'Verification expired. Enter the administrator password again.';
+
+  @override
+  String get settingsAdvancedLoading => 'Reading server configuration…';
+
+  @override
+  String get settingsAdvancedMinecraftDirTitle => 'Minecraft directory';
+
+  @override
+  String get settingsAdvancedMinecraftDirHint =>
+      'copyFrom reads files from here.';
+
+  @override
+  String get settingsAdvancedEdit => 'Edit';
+
+  @override
+  String get settingsAdvancedCoveredDirsTitle => 'Covered directories';
+
+  @override
+  String get settingsAdvancedCoveredDirsHint =>
+      'The next copyFrom only scans these subdirectories.';
+
+  @override
+  String get settingsAdvancedManage => 'Manage';
+
+  @override
+  String get settingsAdvancedEmptyDirs => 'No covered directories yet.';
+
+  @override
+  String get settingsAdvancedRunCopyFromTitle => 'Rescan and create version';
+
+  @override
+  String get settingsAdvancedRunCopyFromHint =>
+      'Runs copyFrom with the current configuration. The new version is not set as running automatically.';
+
+  @override
+  String get settingsAdvancedRun => 'Run';
+
+  @override
+  String get settingsAdvancedRunning => 'Scanning…';
+
+  @override
+  String get settingsAdvancedCopyFromConfirmTitle =>
+      'Rescan and create version?';
+
+  @override
+  String settingsAdvancedCopyFromConfirmMessage(String path) {
+    return 'This scans the covered directories under \"$path\" and writes the files into a new version. It may take several minutes. The new version is not set as running automatically.';
+  }
+
+  @override
+  String settingsAdvancedCopyFromDone(String version) {
+    return 'Created version $version. Refresh the version tree in Manager to see it.';
+  }
+
+  @override
+  String get settingsAdvancedCopyFromUnchanged =>
+      'No content changed; no new version was created.';
+
+  @override
+  String get settingsAdvancedSessionTitle => 'Advanced access';
+
+  @override
+  String get settingsAdvancedSessionHint =>
+      'Verified. Locks automatically after 10 minutes.';
+
+  @override
+  String get settingsAdvancedLock => 'Lock';
+
+  @override
+  String get settingsAdvancedDirsDialogTitle => 'Covered directories';
+
+  @override
+  String get settingsAdvancedDirInputHint =>
+      'For example config or shaderpacks';
+
+  @override
+  String get settingsAdvancedAdd => 'Add';
+
+  @override
+  String get settingsAdvancedDone => 'Done';
+
+  @override
+  String get settingsAdvancedRemove => 'Remove';
+
+  @override
+  String get settingsAdvancedKeepOneDir =>
+      'Keep at least one covered directory.';
+
+  @override
+  String get settingsAdvancedMinecraftDirDialogTitle =>
+      'Edit Minecraft directory';
+
+  @override
+  String get settingsAdvancedMinecraftDirInputHint =>
+      'Directory path on the server';
+
+  @override
+  String get settingsAdvancedSave => 'Save';
+
+  @override
+  String get settingsAdvancedDirSaved => 'Minecraft directory updated.';
+
+  @override
+  String get settingsAdvancedInvalidInput =>
+      'Invalid input: the directory does not exist or the path is not allowed.';
+
+  @override
+  String get settingsAdvancedNotFound =>
+      'The target does not exist. Refresh and try again.';
+
+  @override
+  String get settingsAdvancedNetworkError =>
+      'Could not reach the server. Check that it is running.';
+
+  @override
+  String get settingsAdvancedFailed => 'The operation failed. Try again later.';
+
+  @override
+  String get settingsAdvancedTimeout =>
+      'Request timed out. The server may still be working; check the version tree later.';
+
+  @override
   String get versionViewTitle => 'Version View';
 
   @override

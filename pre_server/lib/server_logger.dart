@@ -91,7 +91,7 @@ class ServerLogger {
     var text = body.length > _maxBodyLength
         ? '${body.substring(0, _maxBodyLength)}...<truncated>'
         : body;
-    for (final key in ['password', 'token', 'authorization']) {
+    for (final key in ['password', 'token', 'elevatedToken', 'authorization']) {
       text = text.replaceAllMapped(
         RegExp('"$key"\\s*:\\s*"[^"]*"', caseSensitive: false),
         (_) => '"$key":"***"',

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/auth.dart';
@@ -44,13 +43,4 @@ Future<Response> _handle(RequestContext context) async {
   final token = generateToken();
   serverContext.allowedTokens.add(token);
   return wireOk({WireKey.token: token});
-}
-
-/// 生成 32 位十六进制 token（用平台安全随机源）。
-String generateToken() {
-  final random = Random.secure();
-  return List.generate(
-    16,
-    (i) => random.nextInt(256),
-  ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 }

@@ -12,4 +12,13 @@ abstract final class PrefKeys {
   static const String managerSplitRatio = "manager.splitRatio";
 
   static const String globalLang = "global.mainLanguage";
+
+  /// 页面设置的统一前缀；重置时按前缀批量清理，避免误删登录态等数据。
+  static const String settingsPrefix = "settings.";
+
+  /// 文本编辑器的字号（整数，10–20）。
+  static const String settingsEditorFontSize = "settings.editor.fontSize";
+
+  /// 文本编辑器的行高（double，只接受 1.2 / 1.4 / 1.6 / 1.8）。
+  static const String settingsEditorLineHeight = "settings.editor.lineHeight";
 }

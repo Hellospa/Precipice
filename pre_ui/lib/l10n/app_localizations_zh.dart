@@ -102,6 +102,241 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorDiscard => '放弃修改';
 
   @override
+  String get sidebarManager => '管理器';
+
+  @override
+  String get sidebarDashboard => '仪表盘';
+
+  @override
+  String get sidebarSettings => '设置';
+
+  @override
+  String get dashboardPlaceholder => '运行状态和统计信息会展示在这里。';
+
+  @override
+  String get settingsTitle => '设置';
+
+  @override
+  String get settingsSubtitle => '这些偏好只保存在当前设备，不会同步到其他设备。';
+
+  @override
+  String get settingsGeneralSection => '通用';
+
+  @override
+  String get settingsEditorSection => '编辑器';
+
+  @override
+  String get settingsAccountSection => '账户';
+
+  @override
+  String get settingsDangerSection => '危险操作';
+
+  @override
+  String get settingsLanguageTitle => '界面语言';
+
+  @override
+  String settingsLanguageHint(String language) {
+    return '切换后整个界面立即生效。当前显示：$language。';
+  }
+
+  @override
+  String get settingsLanguageSystem => '跟随系统';
+
+  @override
+  String get settingsEditorFontSizeTitle => '字号';
+
+  @override
+  String get settingsEditorFontSizeHint => '只影响右侧文本编辑器，默认 12 px。';
+
+  @override
+  String get settingsFontSizeDecrease => '减小字号';
+
+  @override
+  String get settingsFontSizeIncrease => '增大字号';
+
+  @override
+  String get settingsEditorLineHeightTitle => '行高';
+
+  @override
+  String get settingsEditorLineHeightHint => '代码行的垂直间距，默认 1.4。';
+
+  @override
+  String get settingsEditorPreview => '预览';
+
+  @override
+  String get settingsLogoutTitle => '退出登录';
+
+  @override
+  String get settingsLogoutHint => '清除本机登录令牌，需要重新输入管理员密码。';
+
+  @override
+  String get settingsLogoutConfirmTitle => '退出登录？';
+
+  @override
+  String get settingsLogoutConfirmMessage =>
+      '退出后需要重新输入管理员密码；尚未上传的改动和未保存的编辑会丢失。';
+
+  @override
+  String get settingsLogoutConfirm => '退出登录';
+
+  @override
+  String get settingsResetTitle => '重置所有设置';
+
+  @override
+  String get settingsResetHint => '恢复语言和编辑器的默认值，不会影响文件。';
+
+  @override
+  String get settingsResetConfirmTitle => '重置所有设置？';
+
+  @override
+  String get settingsResetConfirmMessage =>
+      '界面语言会恢复为跟随系统，编辑器字号和行高会恢复默认。不会退出登录，也不会影响文件或待上传的改动。';
+
+  @override
+  String get settingsResetConfirm => '重置';
+
+  @override
+  String get settingsResetDone => '已恢复默认设置。';
+
+  @override
+  String get settingsAdvancedSection => '高级';
+
+  @override
+  String get settingsAdvancedLockedTitle => '需要管理员密码';
+
+  @override
+  String get settingsAdvancedLockedHint => '点击解锁高级操作';
+
+  @override
+  String get settingsAdvancedLockedValue => '验证后显示';
+
+  @override
+  String get settingsAdvancedUnlockTitle => '验证管理员密码';
+
+  @override
+  String get settingsAdvancedUnlockMessage =>
+      '高级操作会直接修改服务端配置或触发目录扫描。请输入管理员密码重新验证。';
+
+  @override
+  String get settingsAdvancedPasswordLabel => '管理员密码';
+
+  @override
+  String get settingsAdvancedUnlockAction => '解锁';
+
+  @override
+  String get settingsAdvancedWrongPassword => '管理员密码错误，请重试。';
+
+  @override
+  String get settingsAdvancedSessionExpired => '验证已过期，请重新输入管理员密码。';
+
+  @override
+  String get settingsAdvancedLoading => '正在读取服务端配置…';
+
+  @override
+  String get settingsAdvancedMinecraftDirTitle => 'Minecraft 目录';
+
+  @override
+  String get settingsAdvancedMinecraftDirHint => 'copyFrom 从这里读取文件。';
+
+  @override
+  String get settingsAdvancedEdit => '修改';
+
+  @override
+  String get settingsAdvancedCoveredDirsTitle => '覆盖目录（coveredDirs）';
+
+  @override
+  String get settingsAdvancedCoveredDirsHint => '下一次 copyFrom 只扫描这些子目录。';
+
+  @override
+  String get settingsAdvancedManage => '管理';
+
+  @override
+  String get settingsAdvancedEmptyDirs => '还没有覆盖目录。';
+
+  @override
+  String get settingsAdvancedRunCopyFromTitle => '重新扫描并生成版本';
+
+  @override
+  String get settingsAdvancedRunCopyFromHint =>
+      '按当前配置执行一次 copyFrom；不会自动设为运行版本。';
+
+  @override
+  String get settingsAdvancedRun => '执行';
+
+  @override
+  String get settingsAdvancedRunning => '扫描中…';
+
+  @override
+  String get settingsAdvancedCopyFromConfirmTitle => '重新扫描并生成版本？';
+
+  @override
+  String settingsAdvancedCopyFromConfirmMessage(String path) {
+    return '将扫描「$path」下的覆盖目录，并把内容写入新版本。文件较多时可能需要几分钟；生成后不会自动设为运行版本。';
+  }
+
+  @override
+  String settingsAdvancedCopyFromDone(String version) {
+    return '已生成版本 $version，可在管理器刷新版本树查看。';
+  }
+
+  @override
+  String get settingsAdvancedCopyFromUnchanged => '内容没有变化，未生成新版本。';
+
+  @override
+  String get settingsAdvancedSessionTitle => '高级权限';
+
+  @override
+  String get settingsAdvancedSessionHint => '已验证，10 分钟后自动锁定。';
+
+  @override
+  String get settingsAdvancedLock => '锁定';
+
+  @override
+  String get settingsAdvancedDirsDialogTitle => '覆盖目录';
+
+  @override
+  String get settingsAdvancedDirInputHint => '例如 config 或 shaderpacks';
+
+  @override
+  String get settingsAdvancedAdd => '添加';
+
+  @override
+  String get settingsAdvancedDone => '完成';
+
+  @override
+  String get settingsAdvancedRemove => '移除';
+
+  @override
+  String get settingsAdvancedKeepOneDir => '至少保留一个覆盖目录。';
+
+  @override
+  String get settingsAdvancedMinecraftDirDialogTitle => '修改 Minecraft 目录';
+
+  @override
+  String get settingsAdvancedMinecraftDirInputHint => '服务端上的目录路径';
+
+  @override
+  String get settingsAdvancedSave => '保存';
+
+  @override
+  String get settingsAdvancedDirSaved => '已更新 Minecraft 目录。';
+
+  @override
+  String get settingsAdvancedInvalidInput => '输入不合法：目录不存在或路径包含不允许的内容。';
+
+  @override
+  String get settingsAdvancedNotFound => '目标不存在，请刷新后重试。';
+
+  @override
+  String get settingsAdvancedNetworkError => '无法连接服务端，请检查服务是否运行。';
+
+  @override
+  String get settingsAdvancedFailed => '操作失败，请稍后重试。';
+
+  @override
+  String get settingsAdvancedTimeout => '请求超时。服务端可能仍在执行，请稍后在版本树确认。';
+
+  @override
   String get versionViewTitle => '版本视图';
 
   @override

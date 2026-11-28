@@ -38,6 +38,13 @@
 /// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
 /// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
 /// | `POST /api/version` | `diff` | `version?` `baseVersion?` | `{version, baseVersion, counts, operations[]}` |
+/// | `POST /api/advanced` | `reauth` | `password` | `{elevatedToken, elevationExpiresAt}` |
+/// | `POST /api/advanced` | `info` | `elevatedToken` | `{minecraftDir, coveredDirs[], copyThreadCount, httpsEnabled, currentVersion}` |
+/// | `POST /api/advanced` | `add_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[], created}` |
+/// | `POST /api/advanced` | `remove_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[]}` |
+/// | `POST /api/advanced` | `set_minecraft_dir` | `elevatedToken` `minecraftDir` | `{minecraftDir}` |
+/// | `POST /api/advanced` | `copy_from` | `elevatedToken` `version?` | `{version, created}` |
+/// | `POST /api/advanced` | `lock` | `elevatedToken?` | `{}` |
 /// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
 /// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
 /// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
@@ -119,6 +126,9 @@ abstract final class WireEndpoint {
   static const String finder = '/api/finder';
   static const String version = '/api/version';
   static const String buffer = '/api/buffer';
+
+  /// 高级设置：先用密码换短期提权 token，再执行配置/扫描操作。
+  static const String advanced = '/api/advanced';
   static const String download = '/download';
   static const String downloadVersion = '/download/version';
   static const String downloadList = '/download/list';
@@ -184,6 +194,24 @@ abstract final class WireKey {
   static const String deleted = 'deleted';
   static const String baseVersion = 'baseVersion';
   static const String coveredDirs = 'coveredDirs';
+
+  /// 单个覆盖目录（`add_covered_dir` / `remove_covered_dir`）。
+  static const String coveredDir = 'coveredDir';
+
+  /// 高级设置：服务端 Minecraft 目录。
+  static const String minecraftDir = 'minecraftDir';
+
+  /// 高级设置：copyFrom 的并行线程数。
+  static const String copyThreadCount = 'copyThreadCount';
+
+  /// 高级设置：服务端是否启用了 HTTPS。
+  static const String httpsEnabled = 'httpsEnabled';
+
+  /// 高级设置：密码二次验证后签发的短期 token。
+  static const String elevatedToken = 'elevatedToken';
+
+  /// 高级设置：短期 token 的过期时间（ISO-8601）。
+  static const String elevationExpiresAt = 'elevationExpiresAt';
   static const String created = 'created';
   static const String diff = 'diff';
   static const String clientHashs = 'clientHashs';
@@ -226,6 +254,15 @@ abstract final class WireCommand {
   static const String download = 'download';
   static const String downloadGetCoveredDir = 'get_covered_dirs';
   static const String downloadCompare = 'download_compare';
+
+  /// `/api/advanced` 的命令：二次验证、读取配置、管理覆盖目录、改 Minecraft 目录、执行 copyFrom。
+  static const String advancedReauth = 'reauth';
+  static const String advancedInfo = 'info';
+  static const String advancedAddCoveredDir = 'add_covered_dir';
+  static const String advancedRemoveCoveredDir = 'remove_covered_dir';
+  static const String advancedSetMinecraftDir = 'set_minecraft_dir';
+  static const String advancedCopyFrom = 'copy_from';
+  static const String advancedLock = 'lock';
 }
 
 /// 错误响应里的 `error.code` 取值。
@@ -241,6 +278,9 @@ abstract final class WireError {
   static const String tooManyFiles = 'too_many_files';
   static const String blobMissing = 'blob_missing';
   static const String internalError = 'internal_error';
+
+  /// 高级设置：密码验证已过期或没带提权 token，需要重新输入密码。
+  static const String reauthRequired = 'reauth_required';
 }
 
 /// 服务端 `resources/config.toml` 里的键名。

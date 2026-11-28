@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
+import 'package:pre_ui/core/settings/app_settings.dart';
 import 'package:pre_ui/core/utils/virtual_path.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/manager/manager_side_panel.dart';
+import 'package:pre_ui/utils/editor_typography.dart';
 import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/pcolors.dart';
 
@@ -215,7 +217,10 @@ class _TextEditorPanelState extends State<TextEditorPanel> {
           title: l10n.editorLoadFailed,
           action: TextButton(onPressed: _retry, child: Text(l10n.editorRetry)),
         ),
-        _EditorStatus.editable => _buildEditor(),
+        _EditorStatus.editable => ListenableBuilder(
+          listenable: AppSettings.instance,
+          builder: (context, _) => _buildEditor(),
+        ),
       },
     );
   }
@@ -231,12 +236,7 @@ class _TextEditorPanelState extends State<TextEditorPanel> {
         minLines: null,
         keyboardType: TextInputType.multiline,
         textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(
-          fontFamily: 'FiraCode-Regular',
-          fontSize: 12,
-          height: 1.4,
-          color: PColors.darkTextColor,
-        ),
+        style: editorTextStyle(),
         decoration: const InputDecoration(
           border: InputBorder.none,
           isDense: true,

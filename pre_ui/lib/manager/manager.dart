@@ -4,13 +4,11 @@ import 'package:pre_ui/core/controllers/file_browser_controller.dart';
 import 'package:pre_ui/core/controllers/version_controller.dart';
 import 'package:pre_ui/core/storage/manager_store.dart';
 import 'package:pre_ui/manager/file_manager.dart';
-import 'package:pre_ui/manager/manager_background.dart';
 import 'package:pre_ui/manager/manager_split_view.dart';
 import 'package:pre_ui/manager/text_editor_panel.dart';
 import 'package:pre_ui/manager/version_panel.dart';
 import 'package:pre_ui/manager/drop_overlay.dart';
 import 'package:pre_ui/utils/drag_service.dart';
-import 'package:pre_ui/utils/message_service.dart';
 
 class Manager extends StatefulWidget {
   const Manager({super.key});
@@ -157,35 +155,35 @@ class _ManagerState extends State<Manager> {
     // TextField / ElevatedButton / Tooltip 与文件 tile 的 InkWell 都要向上找
     // Material，缺了会直接抛 “No Material widget found.”。
     return Scaffold(
+      backgroundColor: Colors.transparent,
+      // 背景已经移到 AppShell；这个 Stack 里只剩 Positioned/可空子项，
+      // 默认的 loose 布局会缩成 0×0，必须显式 expand 才能占满内容区。
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          ManagerBackground(),
-          Positioned.fill(
-            child: ManagerSplitView(
-              initialRatio: _splitRatio,
-              onRatioChanged: _onSplitRatioChanged,
-              left: FileManager(
-                controller: _fileBrowser,
-                bufferController: _bufferController,
-                onVersionCreated: _onVersionCreated,
-                onEditFile: _onEditFile,
-              ),
-              // 右栏可以是任意视图：默认版本树，打开编辑器时换成文本编辑视图。
-              right: editingPath == null
-                  ? VersionPanel(
-                      controller: _versionController,
-                      onVersionSelected: _onVersionSelected,
-                    )
-                  : TextEditorPanel(
-                      key: ValueKey('editor:$editingPath'),
-                      path: editingPath,
-                      version: _editingVersion,
-                      controller: _fileBrowser,
-                      onClose: _closeEditor,
-                    ),
+          ManagerSplitView(
+            initialRatio: _splitRatio,
+            onRatioChanged: _onSplitRatioChanged,
+            left: FileManager(
+              controller: _fileBrowser,
+              bufferController: _bufferController,
+              onVersionCreated: _onVersionCreated,
+              onEditFile: _onEditFile,
             ),
+            // 右栏可以是任意视图：默认版本树，打开编辑器时换成文本编辑视图。
+            right: editingPath == null
+                ? VersionPanel(
+                    controller: _versionController,
+                    onVersionSelected: _onVersionSelected,
+                  )
+                : TextEditorPanel(
+                    key: ValueKey('editor:$editingPath'),
+                    path: editingPath,
+                    version: _editingVersion,
+                    controller: _fileBrowser,
+                    onClose: _closeEditor,
+                  ),
           ),
-          MessageStack(),
           ValueListenableBuilder(
             valueListenable: DragService.instance.dragging,
             builder: (_, dragging, _) {

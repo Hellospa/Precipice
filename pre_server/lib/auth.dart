@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:share/share.dart';
@@ -66,3 +68,14 @@ WireRole? roleOfToken(ServerContext context, String? token) {
 /// 请求当前携带的角色（没有凭证时为 null）。
 WireRole? roleOfRequest(ServerContext context, Request request) =>
     roleOfToken(context, bearerToken(request));
+
+/// 生成 32 位十六进制 token（用平台安全随机源）。
+///
+/// 登录 token 和高级设置的短期提权 token 都用它。
+String generateToken() {
+  final random = Random.secure();
+  return List.generate(
+    16,
+    (i) => random.nextInt(256),
+  ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+}

@@ -34,6 +34,105 @@
   "editorUnsavedTitle": "放弃修改？",
   "editorUnsavedMessage": "当前修改还没保存，关闭后会丢失。",
   "editorDiscard": "放弃修改",
+
+  "sidebarManager": "管理器",
+  "sidebarDashboard": "仪表盘",
+  "sidebarSettings": "设置",
+  "dashboardPlaceholder": "运行状态和统计信息会展示在这里。",
+
+  "settingsTitle": "设置",
+  "settingsSubtitle": "这些偏好只保存在当前设备，不会同步到其他设备。",
+  "settingsGeneralSection": "通用",
+  "settingsEditorSection": "编辑器",
+  "settingsAccountSection": "账户",
+  "settingsDangerSection": "危险操作",
+  "settingsLanguageTitle": "界面语言",
+  "settingsLanguageHint": "切换后整个界面立即生效。当前显示：{language}。",
+  "@settingsLanguageHint": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanguageSystem": "跟随系统",
+  "settingsEditorFontSizeTitle": "字号",
+  "settingsEditorFontSizeHint": "只影响右侧文本编辑器，默认 12 px。",
+  "settingsFontSizeDecrease": "减小字号",
+  "settingsFontSizeIncrease": "增大字号",
+  "settingsEditorLineHeightTitle": "行高",
+  "settingsEditorLineHeightHint": "代码行的垂直间距，默认 1.4。",
+  "settingsEditorPreview": "预览",
+  "settingsLogoutTitle": "退出登录",
+  "settingsLogoutHint": "清除本机登录令牌，需要重新输入管理员密码。",
+  "settingsLogoutConfirmTitle": "退出登录？",
+  "settingsLogoutConfirmMessage": "退出后需要重新输入管理员密码；尚未上传的改动和未保存的编辑会丢失。",
+  "settingsLogoutConfirm": "退出登录",
+  "settingsResetTitle": "重置所有设置",
+  "settingsResetHint": "恢复语言和编辑器的默认值，不会影响文件。",
+  "settingsResetConfirmTitle": "重置所有设置？",
+  "settingsResetConfirmMessage": "界面语言会恢复为跟随系统，编辑器字号和行高会恢复默认。不会退出登录，也不会影响文件或待上传的改动。",
+  "settingsResetConfirm": "重置",
+  "settingsResetDone": "已恢复默认设置。",
+
+  "settingsAdvancedSection": "高级",
+  "settingsAdvancedLockedTitle": "需要管理员密码",
+  "settingsAdvancedLockedHint": "点击解锁高级操作",
+  "settingsAdvancedLockedValue": "验证后显示",
+  "settingsAdvancedUnlockTitle": "验证管理员密码",
+  "settingsAdvancedUnlockMessage": "高级操作会直接修改服务端配置或触发目录扫描。请输入管理员密码重新验证。",
+  "settingsAdvancedPasswordLabel": "管理员密码",
+  "settingsAdvancedUnlockAction": "解锁",
+  "settingsAdvancedWrongPassword": "管理员密码错误，请重试。",
+  "settingsAdvancedSessionExpired": "验证已过期，请重新输入管理员密码。",
+  "settingsAdvancedLoading": "正在读取服务端配置…",
+  "settingsAdvancedMinecraftDirTitle": "Minecraft 目录",
+  "settingsAdvancedMinecraftDirHint": "copyFrom 从这里读取文件。",
+  "settingsAdvancedEdit": "修改",
+  "settingsAdvancedCoveredDirsTitle": "覆盖目录（coveredDirs）",
+  "settingsAdvancedCoveredDirsHint": "下一次 copyFrom 只扫描这些子目录。",
+  "settingsAdvancedManage": "管理",
+  "settingsAdvancedEmptyDirs": "还没有覆盖目录。",
+  "settingsAdvancedRunCopyFromTitle": "重新扫描并生成版本",
+  "settingsAdvancedRunCopyFromHint": "按当前配置执行一次 copyFrom；不会自动设为运行版本。",
+  "settingsAdvancedRun": "执行",
+  "settingsAdvancedRunning": "扫描中…",
+  "settingsAdvancedCopyFromConfirmTitle": "重新扫描并生成版本？",
+  "settingsAdvancedCopyFromConfirmMessage": "将扫描「{path}」下的覆盖目录，并把内容写入新版本。文件较多时可能需要几分钟；生成后不会自动设为运行版本。",
+  "@settingsAdvancedCopyFromConfirmMessage": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAdvancedCopyFromDone": "已生成版本 {version}，可在管理器刷新版本树查看。",
+  "@settingsAdvancedCopyFromDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAdvancedCopyFromUnchanged": "内容没有变化，未生成新版本。",
+  "settingsAdvancedSessionTitle": "高级权限",
+  "settingsAdvancedSessionHint": "已验证，10 分钟后自动锁定。",
+  "settingsAdvancedLock": "锁定",
+  "settingsAdvancedDirsDialogTitle": "覆盖目录",
+  "settingsAdvancedDirInputHint": "例如 config 或 shaderpacks",
+  "settingsAdvancedAdd": "添加",
+  "settingsAdvancedDone": "完成",
+  "settingsAdvancedRemove": "移除",
+  "settingsAdvancedKeepOneDir": "至少保留一个覆盖目录。",
+  "settingsAdvancedMinecraftDirDialogTitle": "修改 Minecraft 目录",
+  "settingsAdvancedMinecraftDirInputHint": "服务端上的目录路径",
+  "settingsAdvancedSave": "保存",
+  "settingsAdvancedDirSaved": "已更新 Minecraft 目录。",
+  "settingsAdvancedInvalidInput": "输入不合法：目录不存在或路径包含不允许的内容。",
+  "settingsAdvancedNotFound": "目标不存在，请刷新后重试。",
+  "settingsAdvancedNetworkError": "无法连接服务端，请检查服务是否运行。",
+  "settingsAdvancedFailed": "操作失败，请稍后重试。",
+  "settingsAdvancedTimeout": "请求超时。服务端可能仍在执行，请稍后在版本树确认。",
   "versionViewTitle": "版本视图",
   "unknownVersion": "未知版本",
   "versionRunning": "运行中",

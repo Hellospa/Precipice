@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 全局 SharedPreferences 资源管理器。
@@ -23,6 +24,13 @@ class AppPreferences {
   /// 是否已经完成初始化（即可以使用 `getXxxSync`）。
   bool get isReady => _prefs != null;
 
+  /// 测试用：丢弃已缓存的实例，让下一次访问重新读取 mock 数据。
+  @visibleForTesting
+  void debugResetForTest() {
+    _prefs = null;
+    _loading = null;
+  }
+
   /// 需要原生 API 时的逃生通道；使用前必须先 [init]。
   SharedPreferences get raw => _sync;
 
@@ -32,10 +40,11 @@ class AppPreferences {
       return Future.value(cached);
     }
     // 并发调用时共享同一个 Future，避免重复 getInstance。
+    //
+    // 这里不写任何默认值：语言 key 不存在时表示“跟随系统”，由
+    // `LocaleController` 把 null 交给 MaterialApp 解析。以前在这里补写
+    // `en_us`，会让首次启动强制英文，也会让“跟随系统”在下次启动时失效。
     return _loading ??= SharedPreferences.getInstance().then((prefs) {
-      if (prefs.get('global.mainLanguage') == null) {
-        prefs.setString('global.mainLanguage', 'en_us');
-      }
       _prefs = prefs;
       return prefs;
     });
