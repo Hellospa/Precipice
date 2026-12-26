@@ -1,7 +1,7 @@
 # pre_server
 
 [![style: dart frog lint][dart_frog_lint_badge]][dart_frog_lint_link]
-[![License: MIT][license_badge]][license_link]
+[![License: Apache-2.0][license_badge]][license_link]
 [![Powered by Dart Frog](https://img.shields.io/endpoint?url=https://tinyurl.com/dartfrog-badge)](https://dart-frog.dev)
 
 An example application built with dart_frog
@@ -114,5 +114,5 @@ Dart 服务继续监听 `127.0.0.1:9000` 的 HTTP：本项目不用改任何配�
 
 [dart_frog_lint_badge]: https://img.shields.io/badge/style-dart_frog_lint-1DF9D2.svg
 [dart_frog_lint_link]: https://pub.dev/packages/dart_frog_lint
-[license_badge]: https://img.shields.io/badge/license-MIT-blue.svg
-[license_link]: https://opensource.org/licenses/MIT
+[license_badge]: https://img.shields.io/badge/License-Apache%202.0-blue.svg
+[license_link]: ../LICENSE
