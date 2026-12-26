@@ -84,6 +84,9 @@ class ApiException implements Exception {
       case WireError.invalidCommand:
       case WireError.invalidArgument:
       case WireError.tooManyFiles:
+      case WireError.hashMismatch:
+      case WireError.sizeMismatch:
+      case WireError.jobInProgress:
         return ApiErrorCode.badRequest;
       case WireError.internalError:
       case WireError.blobMissing:

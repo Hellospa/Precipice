@@ -1,0 +1,29 @@
+# Build context is the repo root. Only what the Dockerfile needs goes in.
+# Without this file the context would be ~1.5 GB (local blob data + Flutter web app).
+# Keep this file ASCII-only: Windows tooling reads it with the ANSI code page.
+
+.git
+.github
+pre_ui
+share
+
+# Local runtime data: blob store, version index, logs
+pre_server/base
+pre_server/logs
+pre_server/CLI
+
+# The Dockerfile only copies pre_server/build/; these two copies are unused
+pre_server/public
+pre_server/test
+
+# dart_frog build output: keep public/ and resources/, drop runtime/test dirs
+pre_server/build/base
+pre_server/build/logs
+pre_server/build/CLI
+pre_server/build/test
+pre_server/build/.vscode
+pre_server/build/.dart_tool
+pre_server/.dart_tool
+pre_server/.vscode
+
+dist

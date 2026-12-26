@@ -47,6 +47,13 @@ enum FileTaskType {
 
   /// append: changedSyncMode
   changeSyncMode,
+
+  /// append: 64 位小写 SHA-256（UTF-8）。内容已经通过
+  /// `PUT /api/blobs/<hash>` 上传，这里只引用 blob，不再携带文件内容。
+  addByHash,
+
+  /// append: 64 位小写 SHA-256（UTF-8）。语义与 [modify] 相同，只是按哈希引用。
+  modifyByHash,
 }
 
 Uint8List tasksToBytes(List<FileTask> tasks) {
@@ -91,6 +98,8 @@ List<FileTask> optimizeTasks(List<FileTask> tasks) {
   final lastIndexByKey = <(String, bool), int>{};
   for (var index = 0; index < tasks.length; index++) {
     final task = tasks[index];
+    // 内容类操作：所有非同步模式任务都改变文件内容/存在性。addByHash /
+    // modifyByHash 只是换了一种内容引用方式，归并规则必须和 add / modify 一致。
     final key = (task.path, task.type == FileTaskType.changeSyncMode);
     lastIndexByKey[key] = index;
   }

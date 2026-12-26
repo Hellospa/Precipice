@@ -94,6 +94,24 @@ Dart 服务继续监听 `127.0.0.1:9000` 的 HTTP：本项目不用改任何配�
 反向代理还能顺带做 HTTP → HTTPS 301 跳转；本项目本身不做跳转，
 用 `http://` 访问 HTTPS 端口会直接握手失败。
 
+## 大文件与后台任务（协议 v2）
+
+- **上传**：`PUT /api/blobs/<sha256>?size=<字节数>`，body 是原始二进制。
+  服务端边收边写 `base/.blob_tmp/` 临时文件并增量计算 SHA-256，校验通过后
+  rename 到 `base/blob/<hash>.blob`；`HEAD /api/blobs/<sha256>?size=<n>`
+  可在上传前检查是否已存在。
+- **任务引用**：`FileTaskType.addByHash` / `modifyByHash` 的 appendData 是
+  64 位 SHA-256 的 UTF-8 字节。`pre_ui` 会先用原始流上传内容，再提交只含
+  路径与哈希的任务；旧客户端仍可继续发送 `add` / `modify` 的旧任务编码。
+- **长操作**：`POST /api/advanced` 的 `copy_from`、`POST /api/version` 的
+  `copy_to_base` / `push_to_mc_server`、`POST /api/buffer` 的 `publish`
+  返回 `202` + `{job}`。`POST /api/jobs` 的 `get` / `list` 查询状态、进度和
+  result；任务记录在 `base/indexer/jobs.db`。任务串行执行，期间普通写接口
+  返回 `409 job_in_progress`（读接口和下载不受影响）；服务重启会把未完成任务
+  标成 failed，不会自动重放。
+- **下载**：`POST /download` 不再先压完整包到临时文件，而是按 stored zip
+  边读 blob 边写响应，`Content-Length` 预先精确计算；仍是标准 zip。
+
 [dart_frog_lint_badge]: https://img.shields.io/badge/style-dart_frog_lint-1DF9D2.svg
 [dart_frog_lint_link]: https://pub.dev/packages/dart_frog_lint
 [license_badge]: https://img.shields.io/badge/license-MIT-blue.svg

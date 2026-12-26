@@ -1,0 +1,42 @@
+# pre_server 的 Docker 部署。
+#
+# 前置：先在 pre_server/ 里跑 `dart_frog build` —— build/ 是 gitignore 的生成物，
+# 新 clone 的仓库里没有，镜像构建直接用它。
+#
+#   cd pre_server && dart_frog build && cd ..
+#   docker compose up -d --build
+#   docker compose logs -f pre-server
+#
+# 端口：容器内是 8080（镜像里 ENV PORT=8080），对外映射到 9000，和 pre_ui、
+# Java 客户端默认的 9000 对齐。只改对外端口就改 ports 左边；要改容器端口，
+# 必须把 environment.PORT 和 ports 右边一起改。
+services:
+  pre-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pre-server:latest
+    container_name: pre-server
+    ports:
+      - "9000:8080"
+    environment:
+      # 服务端只认 PORT（dart_frog 生成的入口不解析命令行参数），
+      # 必须和 ports 冒号右边一致。
+      PORT: "8080"
+    volumes:
+      # 版本数据：blob/ + indexer.db + buffer.db + downloads.db。
+      # 删掉这个卷等于清空服务端的全部版本，`docker compose down -v` 别乱加。
+      - pre-server-base:/app/base
+      # 配置可写挂载：UI 的高级设置会回写 config.toml，挂只读会报错。
+      - ./pre_server/resources:/app/resources
+      # 日志按天生成，挂出来，删容器时不会连日志一起丢。
+      - pre-server-logs:/app/logs
+      # 需要在容器里扫描/还原 Minecraft 目录时，取消注释，并把
+      # pre_server/resources/config.toml 里的 minecraftDir 改成 /minecraft。
+      # 容器内是 Linux 路径；读写都要，同步的还原流程会往里写文件。
+      # - "D:/Pcl/.minecraft/versions/1.20.1-Forge_47.4.20:/minecraft"
+    restart: unless-stopped
+
+volumes:
+  pre-server-base:
+  pre-server-logs:

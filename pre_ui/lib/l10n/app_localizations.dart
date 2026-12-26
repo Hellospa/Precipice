@@ -302,12 +302,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get sidebarSettings;
 
-  /// No description provided for @dashboardPlaceholder.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime status and statistics will appear here.'**
-  String get dashboardPlaceholder;
-
   /// No description provided for @settingsTitle.
   ///
   /// In en, this message translates to:
@@ -398,6 +392,42 @@ abstract class AppLocalizations {
   /// **'Vertical spacing between lines. Default is 1.4.'**
   String get settingsEditorLineHeightHint;
 
+  /// No description provided for @settingsEditorFontWeightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Font weight'**
+  String get settingsEditorFontWeightTitle;
+
+  /// No description provided for @settingsEditorFontWeightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight of the editor text. Default is regular.'**
+  String get settingsEditorFontWeightHint;
+
+  /// No description provided for @settingsEditorFontWeightRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get settingsEditorFontWeightRegular;
+
+  /// No description provided for @settingsEditorFontWeightBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get settingsEditorFontWeightBold;
+
+  /// No description provided for @settingsEditorLineCountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Line numbers'**
+  String get settingsEditorLineCountTitle;
+
+  /// No description provided for @settingsEditorLineCountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show line numbers to the left of the editor.'**
+  String get settingsEditorLineCountHint;
+
   /// No description provided for @settingsEditorPreview.
   ///
   /// In en, this message translates to:
@@ -455,7 +485,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsResetConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.'**
+  /// **'Language returns to follow system, and editor size, line height, font weight and line numbers return to defaults. You stay signed in; files and pending changes are untouched.'**
   String get settingsResetConfirmMessage;
 
   /// No description provided for @settingsResetConfirm.
@@ -851,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @dropOverlayHint.
   ///
   /// In en, this message translates to:
-  /// **'Upload any file type here. More than 100MB files are not supported.'**
+  /// **'Upload any file type. Large files are uploaded as raw binary streams.'**
   String get dropOverlayHint;
 
   /// No description provided for @tileMenuOpen.
@@ -1117,6 +1147,690 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync mode'**
   String get bufferOperationChangeSyncMode;
+
+  /// No description provided for @dashboardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server overview'**
+  String get dashboardSubtitle;
+
+  /// No description provided for @dashboardAutoRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto refresh 60s'**
+  String get dashboardAutoRefresh;
+
+  /// No description provided for @dashboardRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get dashboardRefresh;
+
+  /// No description provided for @dashboardServiceRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Service running'**
+  String get dashboardServiceRunning;
+
+  /// No description provided for @dashboardServiceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Service unavailable'**
+  String get dashboardServiceError;
+
+  /// No description provided for @dashboardCopyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy address'**
+  String get dashboardCopyAddress;
+
+  /// No description provided for @dashboardAddressCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied'**
+  String get dashboardAddressCopied;
+
+  /// No description provided for @dashboardDriftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer version is not running'**
+  String get dashboardDriftTitle;
+
+  /// No description provided for @dashboardViewDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'View diff'**
+  String get dashboardViewDiff;
+
+  /// No description provided for @dashboardCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Running version'**
+  String get dashboardCurrentVersion;
+
+  /// No description provided for @dashboardRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get dashboardRunning;
+
+  /// No description provided for @dashboardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpublished changes'**
+  String get dashboardPending;
+
+  /// No description provided for @dashboardNoPending.
+  ///
+  /// In en, this message translates to:
+  /// **'No unpublished changes'**
+  String get dashboardNoPending;
+
+  /// No description provided for @dashboardVersionCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get dashboardVersionCountLabel;
+
+  /// No description provided for @dashboardNoVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'No versions yet'**
+  String get dashboardNoVersions;
+
+  /// No description provided for @dashboardStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get dashboardStorage;
+
+  /// No description provided for @dashboardStorageUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for server stats'**
+  String get dashboardStorageUnknown;
+
+  /// No description provided for @dashboardTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Version timeline'**
+  String get dashboardTimeline;
+
+  /// No description provided for @dashboardViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get dashboardViewAll;
+
+  /// No description provided for @dashboardTypeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get dashboardTypeSync;
+
+  /// No description provided for @dashboardTypeWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web edit'**
+  String get dashboardTypeWeb;
+
+  /// No description provided for @dashboardTypeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get dashboardTypeOther;
+
+  /// No description provided for @dashboardDiffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Running vs latest'**
+  String get dashboardDiffTitle;
+
+  /// No description provided for @dashboardDiffCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare in Manager'**
+  String get dashboardDiffCompare;
+
+  /// No description provided for @dashboardDiffAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get dashboardDiffAdd;
+
+  /// No description provided for @dashboardDiffModify.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get dashboardDiffModify;
+
+  /// No description provided for @dashboardDiffDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get dashboardDiffDelete;
+
+  /// No description provided for @dashboardDiffUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged'**
+  String get dashboardDiffUnchanged;
+
+  /// No description provided for @dashboardDiffUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'The running version is the latest.'**
+  String get dashboardDiffUpToDate;
+
+  /// No description provided for @dashboardDiffUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Diff is unavailable right now.'**
+  String get dashboardDiffUnavailable;
+
+  /// No description provided for @dashboardStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Server status'**
+  String get dashboardStatus;
+
+  /// No description provided for @dashboardNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get dashboardNormal;
+
+  /// No description provided for @dashboardStatusRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get dashboardStatusRuntime;
+
+  /// No description provided for @dashboardStatusUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'Uptime'**
+  String get dashboardStatusUptime;
+
+  /// No description provided for @dashboardStatusAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get dashboardStatusAccess;
+
+  /// No description provided for @dashboardStatusIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Index'**
+  String get dashboardStatusIndex;
+
+  /// No description provided for @dashboardStatusPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync policy'**
+  String get dashboardStatusPolicy;
+
+  /// No description provided for @dashboardStatusStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get dashboardStatusStarted;
+
+  /// No description provided for @dashboardPendingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish or discard in Manager'**
+  String get dashboardPendingAction;
+
+  /// No description provided for @dashboardComposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get dashboardComposition;
+
+  /// No description provided for @dashboardEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Run copyFrom in Advanced settings, then publish a version.'**
+  String get dashboardEmptyBody;
+
+  /// No description provided for @dashboardOpenManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Manager'**
+  String get dashboardOpenManager;
+
+  /// No description provided for @dashboardLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load the dashboard'**
+  String get dashboardLoadFailed;
+
+  /// No description provided for @dashboardRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get dashboardRetry;
+
+  /// No description provided for @dashboardJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get dashboardJustNow;
+
+  /// No description provided for @dashboardRootDir.
+  ///
+  /// In en, this message translates to:
+  /// **'root'**
+  String get dashboardRootDir;
+
+  /// No description provided for @dashboardStatsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics unavailable'**
+  String get dashboardStatsUnavailable;
+
+  /// No description provided for @dashboardLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String dashboardLastUpdated(String time);
+
+  /// No description provided for @dashboardDriftBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} has {files} more files than the running version; clients still sync the old content.'**
+  String dashboardDriftBody(String version, int files);
+
+  /// No description provided for @dashboardDriftBodyNoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} is newer than the running version; clients still sync the old content.'**
+  String dashboardDriftBodyNoCount(String version);
+
+  /// No description provided for @dashboardFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files'**
+  String dashboardFiles(int count);
+
+  /// No description provided for @dashboardPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changes'**
+  String dashboardPendingCount(int count);
+
+  /// No description provided for @dashboardPendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{versions} versions · {time}'**
+  String dashboardPendingDetail(int versions, String time);
+
+  /// No description provided for @dashboardVersionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String dashboardVersionCount(int count);
+
+  /// No description provided for @dashboardLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest {time}'**
+  String dashboardLatest(String time);
+
+  /// No description provided for @dashboardStorageDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{saved}% deduplicated · {blobs} blobs'**
+  String dashboardStorageDetail(String saved, int blobs);
+
+  /// No description provided for @dashboardTimelineFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} versions · earliest {earliest}'**
+  String dashboardTimelineFooter(int count, String earliest);
+
+  /// No description provided for @dashboardDescSyncedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced from {name}'**
+  String dashboardDescSyncedFrom(String name);
+
+  /// No description provided for @dashboardDescWebUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Web edit · {count} changes'**
+  String dashboardDescWebUpdate(int count);
+
+  /// No description provided for @dashboardDescPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Published {count} changes'**
+  String dashboardDescPublished(int count);
+
+  /// No description provided for @dashboardDiffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest version has {files} files; counts are relative to the running version.'**
+  String dashboardDiffNote(int files);
+
+  /// No description provided for @dashboardIndexDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{versions} versions · {files} records'**
+  String dashboardIndexDetail(int versions, int files);
+
+  /// No description provided for @dashboardPolicyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Default {mode} · {rules} rules'**
+  String dashboardPolicyDetail(String mode, int rules);
+
+  /// No description provided for @dashboardCompositionLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest file {size}, {percent}% of the version'**
+  String dashboardCompositionLargest(String size, String percent);
+
+  /// No description provided for @dashboardCompositionModes.
+  ///
+  /// In en, this message translates to:
+  /// **'All files use {mode} mode'**
+  String dashboardCompositionModes(String mode);
+
+  /// No description provided for @dashboardOtherDirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Other {count}'**
+  String dashboardOtherDirs(int count);
+
+  /// No description provided for @dashboardMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String dashboardMinutesAgo(int minutes);
+
+  /// No description provided for @dashboardHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr ago'**
+  String dashboardHoursAgo(int hours);
+
+  /// No description provided for @dashboardDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days ago'**
+  String dashboardDaysAgo(int days);
+
+  /// No description provided for @dashboardUptimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d {hours}h'**
+  String dashboardUptimeDays(int days, int hours);
+
+  /// No description provided for @dashboardUptimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String dashboardUptimeHours(int hours, int minutes);
+
+  /// No description provided for @dashboardUptimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String dashboardUptimeMinutes(int minutes);
+
+  /// No description provided for @dashboardPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port {port}'**
+  String dashboardPort(String port);
+
+  /// No description provided for @dashboardNoRunningVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'No running version'**
+  String get dashboardNoRunningVersion;
+
+  /// No description provided for @dashboardDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get dashboardDownloads;
+
+  /// No description provided for @dashboardDownloadsIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get dashboardDownloadsIdle;
+
+  /// No description provided for @dashboardNoActiveDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'No active downloads'**
+  String get dashboardNoActiveDownloads;
+
+  /// No description provided for @dashboardDownloadsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dashboardDownloadsToday;
+
+  /// No description provided for @dashboardDownloadsWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get dashboardDownloadsWeek;
+
+  /// No description provided for @dashboardDownloadsTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get dashboardDownloadsTotal;
+
+  /// No description provided for @dashboardDownloadsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloads yet'**
+  String get dashboardDownloadsEmpty;
+
+  /// No description provided for @dashboardDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} downloading'**
+  String dashboardDownloading(int count);
+
+  /// No description provided for @dashboardDownloadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} downloads'**
+  String dashboardDownloadCount(int count);
+
+  /// No description provided for @dashboardMoreActive.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String dashboardMoreActive(int count);
+
+  /// No description provided for @dashboardLastDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Last download {time}'**
+  String dashboardLastDownload(String time);
+
+  /// No description provided for @setupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'First-time setup'**
+  String get setupTitle;
+
+  /// No description provided for @setupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The server generated a default configuration. Finish the steps below to start syncing.'**
+  String get setupSubtitle;
+
+  /// No description provided for @setupBootstrapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the admin password'**
+  String get setupBootstrapTitle;
+
+  /// No description provided for @setupBootstrapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The server has no password yet. Set one with at least 8 characters; you will use it to sign in and to confirm advanced actions.'**
+  String get setupBootstrapHint;
+
+  /// No description provided for @setupBootstrapAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set and continue'**
+  String get setupBootstrapAction;
+
+  /// No description provided for @setupUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the current admin password'**
+  String get setupUnlockTitle;
+
+  /// No description provided for @setupUnlockHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings require password verification; it stays valid for 10 minutes.'**
+  String get setupUnlockHint;
+
+  /// No description provided for @setupUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get setupUnlockAction;
+
+  /// No description provided for @setupPasswordDefaultWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This password was generated automatically on first start and has never been changed. It is stored in config.toml, so anyone who can read that file can sign in. Replace it with a password only you know.'**
+  String get setupPasswordDefaultWarning;
+
+  /// No description provided for @setupPasswordNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New password (at least 8 characters)'**
+  String get setupPasswordNew;
+
+  /// No description provided for @setupPasswordConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the new password'**
+  String get setupPasswordConfirm;
+
+  /// No description provided for @setupPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords do not match.'**
+  String get setupPasswordMismatch;
+
+  /// No description provided for @setupDirSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Minecraft directory'**
+  String get setupDirSection;
+
+  /// No description provided for @setupDirHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point at the version folder, e.g. D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge'**
+  String get setupDirHint;
+
+  /// No description provided for @setupDirsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Directories to sync'**
+  String get setupDirsSection;
+
+  /// No description provided for @setupDirsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked directories are added to the sync list: “Must” is required for the pack to work, “Optional” is up to you.'**
+  String get setupDirsHint;
+
+  /// No description provided for @setupDirsRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get setupDirsRescan;
+
+  /// No description provided for @setupDirsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No candidate directories found.'**
+  String get setupDirsEmpty;
+
+  /// No description provided for @setupDirsCovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Already synced'**
+  String get setupDirsCovered;
+
+  /// No description provided for @setupScanSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the first version'**
+  String get setupScanSection;
+
+  /// No description provided for @setupScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the Minecraft directory, store its files on the server and make it the current version.'**
+  String get setupScanHint;
+
+  /// No description provided for @setupScanAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Start scanning'**
+  String get setupScanAction;
+
+  /// No description provided for @setupScanDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Created version {version} and set it as current.'**
+  String setupScanDone(String version);
+
+  /// No description provided for @setupDoneSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup complete'**
+  String get setupDoneSection;
+
+  /// No description provided for @setupDoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'First-time setup is done. You can sync files in the manager and adjust sync options in settings.'**
+  String get setupDoneHint;
+
+  /// No description provided for @setupStepCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {index} of {total}'**
+  String setupStepCounter(int index, int total);
+
+  /// No description provided for @setupContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get setupContinue;
+
+  /// No description provided for @setupSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get setupSkip;
+
+  /// No description provided for @setupFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Open manager'**
+  String get setupFinish;
 }
 
 class _AppLocalizationsDelegate

@@ -67,7 +67,9 @@ class SettingsPage extends StatelessWidget {
                               SettingsCard(
                                 children: [
                                   _EditorFontSizeRow(),
+                                  _EditorFontWeightRow(),
                                   _EditorLineHeightRow(),
+                                  _EditorLineCountRow(),
                                 ],
                               ),
                               SizedBox(height: 10),
@@ -269,6 +271,68 @@ class _EditorLineHeightRow extends StatelessWidget {
   }
 }
 
+class _EditorFontWeightRow extends StatelessWidget {
+  const _EditorFontWeightRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        return SettingsRow(
+          title: l10n.settingsEditorFontWeightTitle,
+          hint: l10n.settingsEditorFontWeightHint,
+          trailing: SegmentedButton<FontWeight>(
+            segments: [
+              for (final weight in AppSettings.editorFontWeights)
+                ButtonSegment(
+                  value: weight,
+                  label: Text(_fontWeightLabel(l10n, weight)),
+                ),
+            ],
+            selected: {AppSettings.instance.editorFontWeight},
+            onSelectionChanged: (selection) =>
+                AppSettings.instance.setEditorFontWeight(selection.first),
+            showSelectedIcon: false,
+            style: _segmentedStyle(),
+          ),
+        );
+      },
+    );
+  }
+
+  static String _fontWeightLabel(AppLocalizations l10n, FontWeight weight) {
+    return switch (weight.value) {
+      700 => l10n.settingsEditorFontWeightBold,
+      _ => l10n.settingsEditorFontWeightRegular,
+    };
+  }
+}
+
+class _EditorLineCountRow extends StatelessWidget {
+  const _EditorLineCountRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        return SettingsRow(
+          title: l10n.settingsEditorLineCountTitle,
+          hint: l10n.settingsEditorLineCountHint,
+          trailing: Switch(
+            value: AppSettings.instance.editorLineCountEnabled,
+            onChanged: (value) =>
+                AppSettings.instance.setEditorLineCountEnabled(value),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// 字号步进器。精确值用 +/− 比滑块更好点，也方便键盘操作。
 class _NumberStepper extends StatelessWidget {
   const _NumberStepper({
@@ -394,10 +458,44 @@ public class ModPack {
           const SizedBox(height: 8),
           ListenableBuilder(
             listenable: AppSettings.instance,
-            builder: (context, _) => Text(_sample, style: editorTextStyle()),
+            builder: (context, _) => _buildSample(),
           ),
         ],
       ),
+    );
+  }
+
+  /// 和右侧编辑器一样：开启行号时在正文左侧画一列行号。
+  Widget _buildSample() {
+    final text = Text(_sample, style: editorTextStyle());
+    if (!AppSettings.instance.editorLineCountEnabled) {
+      return text;
+    }
+
+    final numbers = [
+      for (var i = 1; i <= _sample.split('\n').length; i++) '$i',
+    ].join('\n');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          key: const Key('settings-editor-line-numbers'),
+          padding: const EdgeInsets.only(right: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF7FAFB),
+            border: Border(
+              right: BorderSide(color: PColors.brezze.withValues(alpha: 0.35)),
+            ),
+          ),
+          child: Text(
+            numbers,
+            textAlign: TextAlign.right,
+            style: editorLineNumberStyle(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: text),
+      ],
     );
   }
 }

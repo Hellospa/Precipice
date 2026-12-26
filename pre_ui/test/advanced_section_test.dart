@@ -30,6 +30,7 @@ class _FakeAdvancedRepository extends AdvancedRepository {
       coveredDirs: const ['mods'],
       copyThreadCount: 4,
       httpsEnabled: false,
+      passwordIsDefault: false,
       currentVersion: 'v1',
     );
   }

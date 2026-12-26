@@ -5,9 +5,11 @@ import 'package:dart_frog/dart_frog.dart';
 import 'package:path/path.dart' as p;
 import 'package:pre_server/auth.dart';
 import 'package:pre_server/config_writer.dart';
+import 'package:pre_server/covered_dirs.dart';
+import 'package:pre_server/job_guard.dart';
+import 'package:pre_server/job_manager.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
-import 'package:pre_server/sync.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
 
@@ -23,7 +25,11 @@ import 'package:share/share.dart';
 /// - `info`：读取 Minecraft 目录、coveredDirs、线程数和 HTTPS 状态；
 /// - `add_covered_dir` / `remove_covered_dir`：维护 coveredDirs 并写回 config.toml；
 /// - `set_minecraft_dir`：修改 Minecraft 目录并写回 config.toml；
-/// - `copy_from`：按当前配置执行一次扫描，生成新版本；
+/// - `scan_covered_dirs`：扫描 Minecraft 目录，给出建议同步的目录和模式；
+/// - `set_password`：改管理员密码并写回 config.toml（现有凭据全部作废）；
+/// - `complete_setup`：首次配置做完，之后登录不再引导配置；
+/// - `copy_from`：入队后台任务（HTTP 202 + `{job}`），任务完成后 result 是
+///   `{version, created}`；
 /// - `lock`：立即作废提权 token。
 Future<Response> onRequest(RequestContext context) =>
     handleWire(() => _handle(context));
@@ -57,6 +63,15 @@ Future<Response> _handle(RequestContext context) async {
     case WireCommand.advancedSetMinecraftDir:
       _requireElevation(request, serverContext);
       return _setMinecraftDir(request, serverContext);
+    case WireCommand.advancedScanCoveredDirs:
+      _requireElevation(request, serverContext);
+      return _scanCoveredDirs(request, serverContext);
+    case WireCommand.advancedSetPassword:
+      _requireElevation(request, serverContext);
+      return _setPassword(request, serverContext);
+    case WireCommand.advancedCompleteSetup:
+      _requireElevation(request, serverContext);
+      return _completeSetup(serverContext);
     case WireCommand.advancedCopyFrom:
       _requireElevation(request, serverContext);
       return _copyFrom(request, serverContext);
@@ -98,6 +113,7 @@ Response _info(ServerContext context) {
     WireKey.coveredDirs: _coveredDirs(context),
     WireKey.copyThreadCount: context.config[WireConfig.copyThreadCount] ?? 4,
     WireKey.httpsEnabled: _httpsEnabled(context.config),
+    WireKey.passwordIsDefault: context.passwordIsDefault,
     WireKey.currentVersion: indexer?.currentVersion ?? '',
   });
 }
@@ -106,6 +122,7 @@ Future<Response> _addCoveredDir(
   WireRequest request,
   ServerContext context,
 ) async {
+  ensureNoActiveJob(context);
   final dir = _normalizeCoveredDir(
     request.requiredString(WireKey.coveredDir),
   );
@@ -118,9 +135,9 @@ Future<Response> _addCoveredDir(
 
   final next = [...current, dir];
   await _serialized(() async {
-    await updateConfigFile(
-      path: _configPath(context),
-      coveredDirs: next,
+    await writeConfig(
+      {WireConfig.coveredDirs: next},
+      path: configPathOf(context),
     );
     context.config[WireConfig.coveredDirs] = next;
   });
@@ -131,6 +148,7 @@ Future<Response> _removeCoveredDir(
   WireRequest request,
   ServerContext context,
 ) async {
+  ensureNoActiveJob(context);
   final dir = _normalizeCoveredDir(
     request.requiredString(WireKey.coveredDir),
   );
@@ -149,9 +167,9 @@ Future<Response> _removeCoveredDir(
       if (item != dir) item,
   ];
   await _serialized(() async {
-    await updateConfigFile(
-      path: _configPath(context),
-      coveredDirs: next,
+    await writeConfig(
+      {WireConfig.coveredDirs: next},
+      path: configPathOf(context),
     );
     context.config[WireConfig.coveredDirs] = next;
   });
@@ -162,6 +180,7 @@ Future<Response> _setMinecraftDir(
   WireRequest request,
   ServerContext context,
 ) async {
+  ensureNoActiveJob(context);
   final value = _normalizeMinecraftDir(
     request.requiredString(WireKey.minecraftDir),
   );
@@ -172,19 +191,100 @@ Future<Response> _setMinecraftDir(
   }
 
   await _serialized(() async {
-    await updateConfigFile(
-      path: _configPath(context),
-      minecraftDir: value,
+    await writeConfig(
+      {WireConfig.minecraftDir: value},
+      path: configPathOf(context),
     );
     context.config[WireConfig.minecraftDir] = value;
   });
   return wireOk({WireKey.minecraftDir: value});
 }
 
+/// 扫描 Minecraft 目录，返回建议同步的目录和模式。
+///
+/// 请求里带 `minecraftDir` 就扫那个（首次配置时刚填完、还没保存），否则扫
+/// `config.toml` 里已经配好的目录。返回 `{相对路径: "must"/"optional"}`。
+Response _scanCoveredDirs(
+  WireRequest request,
+  ServerContext context,
+) {
+  final configured = context.config[WireConfig.minecraftDir];
+  final target =
+      request.optionalString(WireKey.minecraftDir) ??
+      (configured is String ? configured : '');
+  final dir = target.trim();
+  if (dir.isEmpty) {
+    throw WireException.invalidArgument(
+      'Set minecraftDir before scanning covered directories.',
+    );
+  }
+
+  final Map<String, SyncMode> candidates;
+  try {
+    candidates = scanPossibleCoveredDirs(dir);
+  } on FormatException catch (error) {
+    throw WireException.invalidArgument(error.message);
+  }
+  return wireOk({
+    WireKey.possibleCoveredDirs: {
+      for (final entry in candidates.entries) entry.key: entry.value.name,
+    },
+  });
+}
+
+/// 改管理员密码：写回 `config.toml`，并让现有登录/提权 token 全部作废。
+///
+/// 密码只存在配置文件里（服务端不落库），所以这里必须真的改文件；改完客户端
+/// 得用新密码重新登录，旧的 `allowedTokens` 一律不认。
+Future<Response> _setPassword(
+  WireRequest request,
+  ServerContext context,
+) async {
+  ensureNoActiveJob(context);
+  final password = request.requiredString(WireKey.password);
+  if (password.length < 8) {
+    throw WireException.invalidArgument(
+      'Password must be at least 8 characters.',
+    );
+  }
+
+  await _serialized(() async {
+    await writeConfig(
+      {WireConfig.password: password, WireConfig.passwordChanged: true},
+      path: configPathOf(context),
+      comments: {
+        WireConfig.password: '管理密码：UI 登录和高级操作二次验证都用它。',
+      },
+    );
+    context.config[WireConfig.password] = password;
+    context.config[WireConfig.passwordChanged] = true;
+  });
+
+  context.allowedTokens.clear();
+  context.elevationTokens.clear();
+  return wireOk(const <String, Object?>{});
+}
+
+/// 首次配置做完：把 `initialized` 翻成 true，之后登录不再引导首次配置。
+///
+/// 只是内存状态 —— 配置文件已经在磁盘上了，下次启动时 `loadConfig` 自然会
+/// 认为配置是现成的。要求 `minecraftDir` 已经设好，避免点“完成”却没配目录。
+Response _completeSetup(ServerContext context) {
+  final minecraftDir = context.config[WireConfig.minecraftDir];
+  if (minecraftDir is! String || minecraftDir.trim().isEmpty) {
+    throw WireException.invalidArgument(
+      'Set minecraftDir before completing the setup.',
+    );
+  }
+  context.initialized = true;
+  return wireOk(const <String, Object?>{});
+}
+
 Future<Response> _copyFrom(
   WireRequest request,
   ServerContext context,
 ) async {
+  ensureNoActiveJob(context);
   final blob = context.data['blob'];
   final indexer = context.data['indexer'];
   if (blob is! BlobStore || indexer is! IndexerDatabase) {
@@ -210,15 +310,15 @@ Future<Response> _copyFrom(
   final version =
       request.optionalString(WireKey.version) ??
       'copy-${DateTime.now().toIso8601String()}';
-  final created = await _serialized(
-    () => copyFrom(
-      store: blob,
-      indexer: indexer,
-      config: context.config,
-      version: version,
-    ),
+  final jobs = context.data['jobs'] as JobManager;
+  final job = jobs.enqueue(
+    WireJobType.copyFrom,
+    {WireKey.version: version},
   );
-  return wireOk({WireKey.version: version, WireKey.created: created});
+  return wireOk(
+    {WireKey.job: job.toJson()},
+    statusCode: HttpStatus.accepted,
+  );
 }
 
 Response _lock(WireRequest request, ServerContext context) {
@@ -292,11 +392,6 @@ void _requireMinecraftSubdirectory(ServerContext context, String dir) {
       'Directory not found under minecraftDir: $dir',
     );
   }
-}
-
-String _configPath(ServerContext context) {
-  final value = context.data['configPath'];
-  return value is String && value.isNotEmpty ? value : defaultConfigPath;
 }
 
 bool _httpsEnabled(Map<String, dynamic> config) {

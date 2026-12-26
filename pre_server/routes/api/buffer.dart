@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/buffer_store.dart';
 import 'package:pre_server/file_update.dart';
+import 'package:pre_server/job_guard.dart';
+import 'package:pre_server/job_manager.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
@@ -22,7 +25,8 @@ import 'package:share/share.dart';
 /// - `update`：`{"version": ..., "pending": 3}`
 /// - `list`：`{"buffers": [{"version": ..., "pending": 3, "updatedAt": ...,
 ///   "tasks": [{"path": ..., "operation": ...}]}]}`
-/// - `publish`：`{"version": ..., "applied": 3}`
+/// - `publish`：`{"job": {...}}`（HTTP 202；任务完成后的 result 是
+///   `{"version": ..., "applied": 3}`）
 /// - `discard`：`{"version": ..., "discarded": 3}`
 ///
 /// `update` 不碰版本快照：`/api/finder` 的 `list` 与 `/download/*` 都看不到这些
@@ -44,7 +48,7 @@ Future<Response> _handle(RequestContext context) async {
     case WireCommand.bufferList:
       return _list(request, buffer);
     case WireCommand.bufferPublish:
-      return _publish(request, serverContext, indexer, buffer);
+      return _publish(request, serverContext, indexer);
     case WireCommand.bufferDiscard:
       return _discard(request, indexer, buffer);
     default:
@@ -58,6 +62,7 @@ Response _update(
   IndexerDatabase indexer,
   BufferStore buffer,
 ) {
+  ensureNoActiveJob(request.context.read<ServerContext>());
   final version = resolveVersion(indexer, request.requestedVersion);
   final tasks = decodeTasks(request.requiredBytes(WireKey.tasks));
   final pending = buffer.addTasks(version, tasks);
@@ -81,34 +86,26 @@ Response _list(WireRequest request, BufferStore buffer) {
   });
 }
 
-/// 把缓冲区里的任务发布到一个**新版本**，成功后清空该版本的缓冲区。
+/// 把发布请求排进后台任务队列，立即返回 202 + job。
 ///
-/// 新版本基于 [WireKey.version]（缺省当前版本）复制、应用任务后追加，
-/// 并把 current 指向它；原版本保持不变。任务按入队顺序应用；中途失败时缓冲区保留，
-/// 修好原因后重试即可（加/删/改同步模式都是幂等的，重复应用不会把版本改坏）。
-///
-/// 返回的 `version` 是新版本名；缓冲区为空时不生成新版本，原样返回当前版本。
+/// 真正的工作由 `publish_buffer` job 执行：基于目标版本复制、应用任务、
+/// 生成新版本并设为 current，成功后清空该版本的缓冲区。中途失败缓冲区保留。
 Response _publish(
   WireRequest request,
   ServerContext context,
   IndexerDatabase indexer,
-  BufferStore buffer,
 ) {
+  ensureNoActiveJob(context);
   final baseVersion = resolveVersion(indexer, request.requestedVersion);
-  final tasks = buffer.pendingTasks(baseVersion);
-  if (tasks.isEmpty) {
-    return wireOk({WireKey.version: baseVersion, WireKey.applied: 0});
-  }
-
-  final version = applyTasksAsNewVersion(
-    indexer: indexer,
-    blob: context.data['blob'] as BlobStore,
-    baseVersion: baseVersion,
-    tasks: tasks,
-    description: 'Published via web UI (${tasks.length} changes)',
+  final jobs = context.data['jobs'] as JobManager;
+  final job = jobs.enqueue(
+    WireJobType.bufferPublish,
+    {WireKey.version: baseVersion},
   );
-  buffer.clear(baseVersion);
-  return wireOk({WireKey.version: version, WireKey.applied: tasks.length});
+  return wireOk(
+    {WireKey.job: job.toJson()},
+    statusCode: HttpStatus.accepted,
+  );
 }
 
 /// 丢弃某个版本的缓冲区，返回被丢掉的任务数。
@@ -117,6 +114,7 @@ Response _discard(
   IndexerDatabase indexer,
   BufferStore buffer,
 ) {
+  ensureNoActiveJob(request.context.read<ServerContext>());
   final version = resolveVersion(indexer, request.requestedVersion);
   final discarded = buffer.pendingTasks(version).length;
   buffer.clear(version);
@@ -125,9 +123,14 @@ Response _discard(
 
 /// 缓冲区里的任务在 `list` 里怎么展示：只暴露路径、操作名和必要的参数。
 Map<String, dynamic> _taskJson(FileTask task) {
+  final operation = switch (task.type) {
+    FileTaskType.addByHash => FileTaskType.add.name,
+    FileTaskType.modifyByHash => FileTaskType.modify.name,
+    _ => task.type.name,
+  };
   return {
     WireKey.path: task.path,
-    WireKey.operation: task.type.name,
+    WireKey.operation: operation,
     if (task.type == FileTaskType.rename)
       WireKey.name: utf8.decode(task.appendData),
     if (task.type == FileTaskType.changeSyncMode)

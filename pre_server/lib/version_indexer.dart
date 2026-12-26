@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -22,20 +23,172 @@ class BlobStore {
 
   String get _blobDir => '$folderPath/blob';
 
+  // 临时目录放在 blob 目录旁边而不是里面：`Directory(blob).listSync()` 的
+  // 统计/备份逻辑只应看到最终 `.blob` 文件。
+  String get _tempDir => '$folderPath/.blob_tmp';
+
+  int _tempSeq = 0;
+
+  String _pathFor(String hash) => '$_blobDir/$hash.blob';
+
+  /// 把 [source] 流式写到同目录临时文件，校验哈希后原子改名为最终 blob。
+  ///
+  /// 不再把整个文件读进内存；[expectedHash] 与 [expectedSize] 都由调用方声明时，
+  /// 任何不一致都会在临时文件里被拒绝，最终路径不会出现半截/错内容的 blob。
+  /// 落盘成功返回实际哈希、字节数和此前是否已存在。
+  Future<StoredBlob> storeStream(
+    Stream<List<int>> source, {
+    String? expectedHash,
+    int? expectedSize,
+  }) async {
+    await Directory(_tempDir).create(recursive: true);
+    await Directory(_blobDir).create(recursive: true);
+    final tag = '${DateTime.now().microsecondsSinceEpoch}-${_tempSeq++}';
+    final temp = File('$_tempDir/$tag.tmp');
+    final digestSink = _DigestSink();
+    final hashSink = sha256.startChunkedConversion(digestSink);
+    RandomAccessFile? handle;
+    var digestClosed = false;
+    var size = 0;
+    try {
+      handle = await temp.open(mode: FileMode.write);
+      await for (final chunk in source) {
+        size += chunk.length;
+        if (expectedSize != null && size > expectedSize) {
+          throw const BlobVerificationException(
+            WireError.sizeMismatch,
+            'Uploaded bytes exceed the declared size.',
+          );
+        }
+        hashSink.add(chunk);
+        await handle.writeFrom(chunk);
+      }
+      hashSink.close();
+      digestClosed = true;
+      await handle.flush();
+      await handle.close();
+      handle = null;
+
+      final hash = digestSink.digest?.toString();
+      if (hash == null) {
+        throw StateError('SHA-256 did not produce a digest.');
+      }
+      if (expectedHash != null && hash != expectedHash) {
+        throw BlobVerificationException(
+          WireError.hashMismatch,
+          'SHA-256 mismatch: declared $expectedHash, got $hash.',
+        );
+      }
+      if (expectedSize != null && size != expectedSize) {
+        throw BlobVerificationException(
+          WireError.sizeMismatch,
+          'Size mismatch: declared $expectedSize, got $size.',
+        );
+      }
+
+      final destination = File(_pathFor(hash));
+      var existed = destination.existsSync();
+      if (existed && destination.lengthSync() == size) {
+        // 内容寻址：同样长度的已有 blob 就是同一份内容。Windows 不允许在目标
+        // 存在时直接 rename，直接丢掉已经校验过的临时副本即可。
+        await temp.delete();
+      } else {
+        // 目标不存在，或历史中断留下的大小不符文件：替换它。
+        if (existed) {
+          await destination.delete();
+        }
+        try {
+          await temp.rename(destination.path);
+        } on FileSystemException {
+          // 相同内容并行入库时，另一个 worker 可能刚刚写完同一个哈希。
+          // 目标已经存在且大小一致就视为完成；否则保留原始异常（临时文件在
+          // finally 里清掉）。
+          if (destination.existsSync() &&
+              destination.lengthSync() == size) {
+            existed = true;
+            if (await temp.exists()) {
+              await temp.delete();
+            }
+          } else {
+            rethrow;
+          }
+        }
+      }
+      return StoredBlob(hash: hash, size: size, existed: existed);
+    } finally {
+      if (!digestClosed) {
+        try {
+          hashSink.close();
+        } catch (_) {
+          // 输入流出错时关闭摘要器只是收尾，不覆盖原始异常。
+        }
+      }
+      try {
+        await handle?.close();
+      } catch (_) {
+        // 清理阶段忽略二次异常。
+      }
+      if (await temp.exists()) {
+        try {
+          await temp.delete();
+        } catch (_) {
+          // 临时文件清理失败不影响原始结果。
+        }
+      }
+    }
+  }
+
+  /// 以流的方式把本地文件存入 blob，返回内容哈希。
+  Future<String> storeLocalFile(File source) async {
+    final stored = await storeStream(source.openRead());
+    return stored.hash;
+  }
+
+  /// 启动时清理上次进程中断留下的 `.blob_tmp` 临时文件。
+  void cleanupTemporaryFiles() {
+    final directory = Directory(_tempDir);
+    if (!directory.existsSync()) {
+      return;
+    }
+    for (final entity in directory.listSync()) {
+      if (entity is File) {
+        try {
+          entity.deleteSync();
+        } catch (_) {
+          // 清理失败不影响启动；下一次写入仍会用新的唯一临时文件名。
+        }
+      }
+    }
+  }
+
   /// 存储 [source]，返回内容的 SHA-256 哈希。
   String storeFile(Uint8List source) {
     final hash = sha256.convert(source).toString();
-    final file = File('$_blobDir/$hash.blob');
-    if (!file.existsSync()) {
-      file.parent.createSync(recursive: true);
-      file.writeAsBytesSync(source, flush: true);
+    final file = File(_pathFor(hash));
+    final tempDir = Directory(_tempDir)..createSync(recursive: true);
+    file.parent.createSync(recursive: true);
+    final temp = File(
+      '${tempDir.path}/${DateTime.now().microsecondsSinceEpoch}-${_tempSeq++}.tmp',
+    )..writeAsBytesSync(source, flush: true);
+    try {
+      if (file.existsSync() && file.lengthSync() == source.length) {
+        temp.deleteSync();
+      } else {
+        if (file.existsSync()) {
+          file.deleteSync();
+        }
+        temp.renameSync(file.path);
+      }
+    } catch (_) {
+      if (temp.existsSync()) temp.deleteSync();
+      rethrow;
     }
     return hash;
   }
 
   /// 返回 [hash] 对应的 blob 文件，不存在时返回 null。
   File? getFile(String hash) {
-    final file = File('$_blobDir/$hash.blob');
+    final file = File(_pathFor(hash));
     return file.existsSync() ? file : null;
   }
 
@@ -46,6 +199,67 @@ class BlobStore {
   void delete(String hash) {
     getFile(hash)?.deleteSync();
   }
+
+  /// [hash] 对应 blob 的字节数；不存在时返回 0。
+  int sizeOf(String hash) {
+    return getFile(hash)?.lengthSync() ?? 0;
+  }
+
+  /// 磁盘上 blob 的总数与总字节数（去重后的实际占用）。
+  ({int count, int bytes}) get stats {
+    final directory = Directory(_blobDir);
+    if (!directory.existsSync()) {
+      return (count: 0, bytes: 0);
+    }
+    var count = 0;
+    var bytes = 0;
+    for (final entity in directory.listSync()) {
+      if (entity is! File || !entity.path.endsWith('.blob')) {
+        continue;
+      }
+      count++;
+      bytes += entity.lengthSync();
+    }
+    return (count: count, bytes: bytes);
+  }
+}
+
+/// 一次流式写入的结果。
+class StoredBlob {
+  const StoredBlob({
+    required this.hash,
+    required this.size,
+    required this.existed,
+  });
+
+  final String hash;
+  final int size;
+
+  /// 写入前目标哈希文件是否已经存在。
+  final bool existed;
+}
+
+/// 流式上传内容与调用方声明的哈希/大小不一致。
+class BlobVerificationException implements Exception {
+  const BlobVerificationException(this.code, this.message);
+
+  final String code;
+  final String message;
+
+  @override
+  String toString() => 'BlobVerificationException($code: $message)';
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? digest;
+
+  @override
+  void add(Digest data) {
+    digest = data;
+  }
+
+  @override
+  void close() {}
 }
 
 /// 版本文件索引。

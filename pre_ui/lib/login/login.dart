@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/api/auth_repository.dart';
+import 'package:pre_ui/core/api/overview_repository.dart';
 import 'package:pre_ui/core/controllers/auth_controller.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/login/grid.dart';
@@ -17,6 +19,7 @@ class _LoginPageState extends State<LoginPage> {
   _LoginMessage _message = _LoginMessage.normal;
   final TextEditingController _controller = TextEditingController();
   final AuthController _auth = AuthController();
+  final OverviewRepository _overview = OverviewRepository();
   final GlobalKey<_ShakingTextState> shakingTextKey =
       GlobalKey<_ShakingTextState>();
   bool _obscureText = true;
@@ -60,7 +63,21 @@ class _LoginPageState extends State<LoginPage> {
         setState(() {
           _message = _LoginMessage.success;
         });
-        Navigator.pushNamed(context, '/manager');
+        final needsSetup = await _needsSetup();
+        if (!mounted) {
+          return;
+        }
+        if (needsSetup) {
+          // 服务端这次启动才生成默认配置：先走首次配置，别把人丢进空管理器。
+          // 密码顺手带过去，省得刚输完又让输一遍。
+          Navigator.pushReplacementNamed(
+            context,
+            '/setup',
+            arguments: _controller.text,
+          );
+        } else {
+          Navigator.pushNamed(context, '/manager');
+        }
         return;
       case AuthOutcome.invalidCredentials:
         shakingTextKey.currentState?.shake();
@@ -68,9 +85,26 @@ class _LoginPageState extends State<LoginPage> {
           _message = _LoginMessage.error;
         });
         return;
+      case AuthOutcome.needsSetup:
+        // 服务端还没有密码：先去首次配置页设一个，设完就能登录了。
+        Navigator.pushReplacementNamed(context, '/setup');
+        return;
       case AuthOutcome.connectivityError:
         // 网络/服务端错误文案已由 Controller 统一弹出，保持原提示。
         return;
+    }
+  }
+
+  /// 服务端配置是不是这次启动才生成的。
+  ///
+  /// 查不到状态（老服务端没有这个接口 / 网络抖动）一律按“已初始化”处理，
+  /// 不能因为一次失败就把用户带进首次配置。
+  Future<bool> _needsSetup() async {
+    try {
+      final stats = await _overview.stats();
+      return !stats.initialized;
+    } on ApiException {
+      return false;
     }
   }
 

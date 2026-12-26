@@ -43,6 +43,9 @@ String? addressFromOrigin(Uri base) {
 
 const Duration _defaultTimeout = Duration(seconds: 20);
 
+/// 原始二进制 blob 上传单独放宽超时；大文件在慢网络下可能需要很久。
+const Duration _defaultUploadTimeout = Duration(minutes: 30);
+
 /// 每个地址已经试通的协议（`https` / `http`）。
 ///
 /// 登录、文件、版本三个仓库各有一个 [ApiClient]，缓存放在这里才能共用：
@@ -138,6 +141,82 @@ class ApiClient {
       } catch (_) {
         // 连接/握手失败（服务端没开 TLS、证书不受信任、端口不通）：
         // 清掉这个地址的协议缓存，换另一种再试。服务端只要有响应就不会走到这里。
+        _workingSchemes.remove(host);
+      }
+    }
+
+    throw ApiException.network(host);
+  }
+
+  /// 把 [bytes] 作为原始二进制 body 上传（`PUT`），不经过 JSON 编码。
+  ///
+  /// 只用于内容寻址的 blob PUT：重复发送同一份字节是幂等的，所以连接失败时
+  /// 沿用和 [post] 一样的 https → http 尝试规则是安全的。
+  Future<ApiResponse> putBytes(
+    String path,
+    List<int> bytes, {
+    bool authorize = false,
+    Duration timeout = _defaultUploadTimeout,
+  }) async {
+    final normalizedPath = path.replaceFirst(RegExp(r'^/+'), '');
+    final host = _normalizeAddress(address);
+    String? token;
+    if (authorize) {
+      token = await SessionStore.instance.readToken();
+    }
+
+    for (final scheme in _schemesFor(host)) {
+      final url = Uri.parse('$scheme://$host/$normalizedPath');
+      try {
+        final response = await http
+            .put(
+              url,
+              headers: {
+                'Content-Type': 'application/octet-stream',
+                if (token != null)
+                  Wire.authHeader: '${Wire.bearerPrefix}$token',
+              },
+              body: bytes,
+            )
+            .timeout(timeout);
+        _workingSchemes[host] = scheme;
+        return ApiResponse(response.statusCode, response.body);
+      } on TimeoutException {
+        throw ApiException.timeout(host);
+      } catch (_) {
+        _workingSchemes.remove(host);
+      }
+    }
+
+    throw ApiException.network(host);
+  }
+
+  /// 只取状态码的存在性探测（用于上传前跳过已有 blob）。
+  Future<int> head(String path, {bool authorize = false}) async {
+    final normalizedPath = path.replaceFirst(RegExp(r'^/+'), '');
+    final host = _normalizeAddress(address);
+    String? token;
+    if (authorize) {
+      token = await SessionStore.instance.readToken();
+    }
+
+    for (final scheme in _schemesFor(host)) {
+      final url = Uri.parse('$scheme://$host/$normalizedPath');
+      try {
+        final response = await http
+            .head(
+              url,
+              headers: {
+                if (token != null)
+                  Wire.authHeader: '${Wire.bearerPrefix}$token',
+              },
+            )
+            .timeout(_defaultTimeout);
+        _workingSchemes[host] = scheme;
+        return response.statusCode;
+      } on TimeoutException {
+        throw ApiException.timeout(host);
+      } catch (_) {
         _workingSchemes.remove(host);
       }
     }

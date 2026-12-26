@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pre_ui/dashboard/dashboard_page.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/settings/settings_page.dart';
-import 'package:pre_ui/shell/placeholder_page.dart';
 
 Widget _host(Widget page) {
   return MaterialApp(
@@ -15,15 +13,6 @@ Widget _host(Widget page) {
 }
 
 void main() {
-  testWidgets('仪表盘占位页显示图标、标题与说明', (tester) async {
-    await tester.pumpWidget(_host(const DashboardPage()));
-
-    expect(find.byType(PlaceholderPage), findsOneWidget);
-    expect(find.text('仪表盘'), findsOneWidget);
-    expect(find.text('运行状态和统计信息会展示在这里。'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('设置页显示语言、编辑器和账户入口', (tester) async {
     await tester.pumpWidget(_host(const SettingsPage()));
 

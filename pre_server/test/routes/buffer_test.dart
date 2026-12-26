@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -5,6 +6,9 @@ import 'dart:typed_data';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pre_server/buffer_store.dart';
+import 'package:pre_server/job_handlers.dart';
+import 'package:pre_server/job_manager.dart';
+import 'package:pre_server/job_store.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
@@ -24,20 +28,21 @@ void main() {
   late IndexerDatabase indexer;
   late BlobStore blob;
   late BufferStore buffer;
+  late JobManager jobs;
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('buffer_route_test');
-    indexer = IndexerDatabase(tempDir.path)..init();
-    indexer.currentVersion = 'v1';
-    indexer.versionData = [
+    indexer = IndexerDatabase(tempDir.path)..init()
+    ..currentVersion = 'v1'
+    ..versionData = [
       VersionData(
         version: 'v1',
         description: 'base',
         timestamp: DateTime(2026),
         childVersions: [],
       ),
-    ];
-    indexer
+    ]
+    
       ..addFile('v1', 'mods/a.jar', 'hash-a')
       ..addFile('v1', 'mods/sub/b.jar', 'hash-b');
     blob = BlobStore(tempDir.path);
@@ -47,9 +52,13 @@ void main() {
       ..addData('indexer', indexer)
       ..addData('blob', blob)
       ..addData('buffer', buffer);
+    jobs = JobManager(JobStore(tempDir.path)..open());
+    registerDefaultJobHandlers(jobs, serverContext);
+    serverContext.addData('jobs', jobs);
   });
 
   tearDown(() {
+    jobs.shutdown();
     buffer.close();
     indexer.close();
     if (tempDir.existsSync()) {
@@ -112,6 +121,17 @@ void main() {
       WireCommand.bufferPublish,
       extra: {if (version != null) WireKey.version: version},
     );
+  }
+
+  /// 发布接口返回 202 + job；等任务终态后取 result（形状与旧同步接口一致）。
+  Future<Map<String, dynamic>> publishResult({String? version}) async {
+    final response = await publish(version: version);
+    expect(response.statusCode, HttpStatus.accepted);
+    final data = await dataOf(response);
+    final job = Map<String, dynamic>.from(data[WireKey.job] as Map);
+    final done = await jobs.waitForJob(job[WireKey.id] as int);
+    expect(done.status, WireJobStatus.succeeded, reason: done.errorMessage);
+    return done.result!;
   }
 
   Future<Response> discard({String? version}) {
@@ -187,7 +207,7 @@ void main() {
       FileTask('mods/new.jar', FileTaskType.add, Uint8List.fromList([1, 2])),
     ]);
 
-    final data = await dataOf(await publish(version: 'v1'));
+    final data = await publishResult(version: 'v1');
     final version = data[WireKey.version] as String;
     expect(version, startsWith('update-'));
     expect(data[WireKey.applied], 1);
@@ -208,7 +228,7 @@ void main() {
       FileTask('mods', FileTaskType.delete, Uint8List(0)),
     ]);
 
-    final data = await dataOf(await publish(version: 'v1'));
+    final data = await publishResult(version: 'v1');
     final version = data[WireKey.version] as String;
 
     expect(indexer.getBlobHash(version, 'mods/a.jar'), isNull);
@@ -222,7 +242,7 @@ void main() {
       FileTask('mods/a.jar', FileTaskType.changeSyncMode, _text('ignore')),
     ]);
 
-    final data = await dataOf(await publish(version: 'v1'));
+    final data = await publishResult(version: 'v1');
     final version = data[WireKey.version] as String;
 
     expect(indexer.syncModeOf(version, 'mods/a.jar'), SyncMode.ignore);
@@ -237,7 +257,7 @@ void main() {
       FileTask('mods/b.jar', FileTaskType.add, _text('b')),
     ], version: 'v2');
 
-    final data = await dataOf(await publish(version: 'v1'));
+    final data = await publishResult(version: 'v1');
     final version = data[WireKey.version] as String;
 
     expect(buffer.pendingTasks('v1'), isEmpty);
@@ -247,7 +267,7 @@ void main() {
   });
 
   test('publish 空缓冲区返回 applied 0，不生成新版本', () async {
-    final data = await dataOf(await publish(version: 'v1'));
+    final data = await publishResult(version: 'v1');
     expect(data[WireKey.applied], 0);
     expect(data[WireKey.version], 'v1');
     expect(indexer.versionData.length, 1);
@@ -285,5 +305,53 @@ void main() {
     final body = jsonDecode(await response.body()) as Map<String, dynamic>;
     final error = body[WireKey.error] as Map<String, dynamic>;
     expect(error[WireKey.code], WireError.invalidArgument);
+  });
+
+  test('addByHash 任务只引用已上传 blob，buffer list 仍显示为 add', () async {
+    final bytes = Uint8List.fromList([9, 8, 7]);
+    final hash = blob.storeFile(bytes);
+    await update([
+      FileTask(
+        'mods/hashed.jar',
+        FileTaskType.addByHash,
+        Uint8List.fromList(utf8.encode(hash)),
+      ),
+    ]);
+
+    final listed = await dataOf(await list(version: 'v1'));
+    final entry =
+        (listed[WireKey.buffers] as List).single as Map<String, dynamic>;
+    final task = (entry[WireKey.tasks] as List).single as Map<String, dynamic>;
+    expect(task[WireKey.operation], 'add');
+    expect(buffer.pendingTasks('v1').single.type, FileTaskType.addByHash);
+
+    final result = await publishResult(version: 'v1');
+    final version = result[WireKey.version] as String;
+    expect(indexer.getBlobHash(version, 'mods/hashed.jar'), hash);
+    expect(blob.getFile(hash)!.readAsBytesSync(), bytes);
+  });
+
+  test('后台任务进行中时拒绝写请求（409 job_in_progress），读请求仍可用', () async {
+    final gate = Completer<void>();
+    jobs.register('test_block', (job, progress) async {
+      await gate.future;
+      return {};
+    });
+    jobs.enqueue('test_block', {});
+
+    final rejected = await update([
+      FileTask('mods/new.jar', FileTaskType.add, _text('new')),
+    ]);
+    expect(rejected.statusCode, HttpStatus.conflict);
+    final body = jsonDecode(await rejected.body()) as Map<String, dynamic>;
+    final error = body[WireKey.error] as Map<String, dynamic>;
+    expect(error[WireKey.code], WireError.jobInProgress);
+    expect(buffer.pendingTasks('v1'), isEmpty);
+
+    final readable = await list(version: 'v1');
+    expect(readable.statusCode, HttpStatus.ok);
+
+    gate.complete();
+    await jobs.waitForIdle();
   });
 }

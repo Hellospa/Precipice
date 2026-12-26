@@ -40,11 +40,19 @@ class VersionTreeEdge {
   final int colorIndex;
   final bool sameLane;
 
+  /// 换列时的横向偏移在竖直方向占用的高度（带符号，方向与父节点到子节点
+  /// 一致，也就是子节点在上时为负）。
+  ///
+  /// 同列连线用不到，固定为 0。线从父节点竖直出发，用这段高度平滑地
+  /// 挪到子节点所在列，再竖直连到子节点。
+  final double bend;
+
   const VersionTreeEdge({
     required this.from,
     required this.to,
     required this.colorIndex,
     required this.sameLane,
+    this.bend = 0,
   });
 }
 
@@ -65,8 +73,7 @@ class VersionTreeLayout {
   });
 
   /// 计算布局。版本按时间戳从新到旧从上往下排；
-  /// 每个分支占一列，分支点本身保留父分支的颜色，
-  /// 分叉出来的新分支取新颜色。
+  /// 主分支沿着最新子版本所在的列走，只有真正分叉出来的新分支才另开一列。
   static VersionTreeLayout compute(
     List<VersionData> versions, {
     double rowHeight = 48,
@@ -87,6 +94,7 @@ class VersionTreeLayout {
 
     final byName = {for (final (v, _) in indexed) v.version: v};
     final childrenOf = <String, List<VersionData>>{};
+    final parentOf = <String, String>{};
     for (final (v, _) in indexed) {
       final children = <VersionData>[];
       for (final name in v.childVersions) {
@@ -98,10 +106,15 @@ class VersionTreeLayout {
       // 子版本里新的在前，第一个作为主分支延续。
       children.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       childrenOf[v.version] = children;
+      for (final child in children) {
+        // 同一个版本被多个父列出来时，以先声明的那条为准。
+        parentOf.putIfAbsent(child.version, () => v.version);
+      }
     }
 
     final laneOf = <String, int>{};
     final laneColorIndex = <int, int>{};
+    // 每一列下一行要连到的版本：从上往下扫时，用它判断版本该落进哪一列。
     final tips = <String?>[];
     var nextColorIndex = 0;
 
@@ -118,15 +131,26 @@ class VersionTreeLayout {
     }
 
     for (final (v, _) in indexed) {
-      var lane = tips.indexOf(v.version);
+      final children = childrenOf[v.version]!;
+      // 主分支沿最新子版本所在的列往下走；其余子版本所在的列到这一行
+      // 就结束（它们的连线在分支点上方以曲线并进主分支）。
+      final mainChildLane = children.isEmpty
+          ? -1
+          : laneOf[children.first.version] ?? -1;
+      var lane = mainChildLane >= 0 && tips[mainChildLane] == v.version
+          ? mainChildLane
+          : tips.indexOf(v.version);
       if (lane < 0) {
         lane = newLane();
+      } else {
+        for (var i = 0; i < tips.length; i++) {
+          if (i != lane && tips[i] == v.version) {
+            tips[i] = null;
+          }
+        }
       }
       laneOf[v.version] = lane;
-
-      final children = childrenOf[v.version]!;
-      // 主分支延续到第一个子版本，其余子版本之后各自开新分支。
-      tips[lane] = children.isEmpty ? null : children.first.version;
+      tips[lane] = parentOf[v.version];
     }
 
     final nodes = <VersionTreeNode>[];
@@ -155,12 +179,20 @@ class VersionTreeLayout {
         if (childNode == null) {
           continue;
         }
+        final sameLane = node.lane == childNode.lane;
+        // 跨列线只在父节点上方那一格里横移：曲线太长了会斜着穿过别的
+        // 分支，所以横移高度最多占一行的 0.8，也不超过父子之间的行距。
+        final dy = childNode.center.dy - node.center.dy;
+        final bend = sameLane || dy == 0
+            ? 0.0
+            : dy.sign * math.min(rowHeight * 0.8, dy.abs());
         edges.add(
           VersionTreeEdge(
             from: node.center,
             to: childNode.center,
             colorIndex: childNode.colorIndex,
-            sameLane: node.lane == childNode.lane,
+            sameLane: sameLane,
+            bend: bend,
           ),
         );
       }
@@ -640,13 +672,23 @@ class _TreePainter extends CustomPainter {
         ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round;
       final path = Path()..moveTo(edge.from.dx, edge.from.dy);
-      if (edge.sameLane) {
+      if (edge.sameLane || edge.bend == 0) {
         path.lineTo(edge.to.dx, edge.to.dy);
       } else {
-        final midY = (edge.from.dy + edge.to.dy) / 2;
+        // 换列时走 S 形：先竖直离开父节点，再用三次贝塞尔横移过去，最后
+        // 竖直连到子节点。两个控制点都放在半程高度上，首尾切线竖直，
+        // 和两端直线接起来没有折角。
+        final curveEndY = edge.from.dy + edge.bend;
+        final controlY = edge.from.dy + edge.bend / 2;
         path
-          ..lineTo(edge.from.dx, midY)
-          ..lineTo(edge.to.dx, midY)
+          ..cubicTo(
+            edge.from.dx,
+            controlY,
+            edge.to.dx,
+            controlY,
+            edge.to.dx,
+            curveEndY,
+          )
           ..lineTo(edge.to.dx, edge.to.dy);
       }
       canvas.drawPath(path, paint);

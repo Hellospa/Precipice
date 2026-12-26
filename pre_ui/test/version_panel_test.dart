@@ -87,12 +87,17 @@ Future<VersionController> _pumpPanel(
   return controller;
 }
 
-/// 右键第 [row] 行的节点（版本树里新版本在上，每行一个节点）。
-Future<void> _secondaryTapRow(WidgetTester tester, int row) async {
+/// 右键某个版本节点：按布局算出它的实际位置，避免把行/列写死。
+Future<void> _secondaryTapVersion(
+  WidgetTester tester,
+  List<VersionData> versions,
+  String version,
+) async {
+  final layout = VersionTreeLayout.compute(versions);
+  final node = layout.nodes.firstWhere((node) => node.data.version == version);
   final topLeft = tester.getTopLeft(find.byType(VersionView));
-  final position = topLeft + Offset(32, 24 + row * 48);
   final gesture = await tester.startGesture(
-    position,
+    topLeft + node.center,
     kind: PointerDeviceKind.mouse,
     buttons: kSecondaryMouseButton,
   );
@@ -105,8 +110,8 @@ void main() {
     final repository = _FakeVersionRepository(_tree(), currentVersion: 'v1');
     final controller = await _pumpPanel(tester, repository: repository);
 
-    // 第 0 行是最新的 v4（没有子版本）。
-    await _secondaryTapRow(tester, 0);
+    // v4 是最新的版本（没有子版本）。
+    await _secondaryTapVersion(tester, _tree(), 'v4');
     await tester.tap(find.text('删除此版本及后续版本'));
     await tester.pumpAndSettle();
 
@@ -127,8 +132,8 @@ void main() {
     final repository = _FakeVersionRepository(_tree(), currentVersion: 'v1');
     final controller = await _pumpPanel(tester, repository: repository);
 
-    // 第 2 行是 v2（带着 v3 一起删）。
-    await _secondaryTapRow(tester, 2);
+    // v2 的子树里带着 v3，一起删。
+    await _secondaryTapVersion(tester, _tree(), 'v2');
     await tester.tap(find.text('删除此版本及后续版本'));
     await tester.pumpAndSettle();
     // 运行版本不受影响（v1），但 v2/v3 会一起消失。
@@ -153,7 +158,7 @@ void main() {
     final controller = await _pumpPanel(tester, repository: repository);
 
     // v3 是运行版本，v2 的子树里包含它。
-    await _secondaryTapRow(tester, 2);
+    await _secondaryTapVersion(tester, _tree(), 'v2');
     await tester.tap(find.text('删除此版本及后续版本'));
     await tester.pumpAndSettle();
 
@@ -168,7 +173,7 @@ void main() {
     final repository = _FakeVersionRepository(_tree(), currentVersion: 'v1');
     final controller = await _pumpPanel(tester, repository: repository);
 
-    await _secondaryTapRow(tester, 0);
+    await _secondaryTapVersion(tester, _tree(), 'v4');
     await tester.tap(find.text('设为运行版本'));
     await tester.pumpAndSettle();
 

@@ -456,4 +456,57 @@ void main() {
     final error = body[WireKey.error] as Map<String, dynamic>;
     expect(error[WireKey.code], WireError.invalidArgument);
   });
+
+  test('update addByHash 引用已上传的 blob，不携带文件内容', () async {
+    final bytes = Uint8List.fromList([5, 6, 7, 8]);
+    final hash = blob.storeFile(bytes);
+
+    final version = await updateCommand([
+      FileTask(
+        'mods/ref.jar',
+        FileTaskType.addByHash,
+        Uint8List.fromList(utf8.encode(hash)),
+      ),
+    ]);
+
+    expect(indexer.getBlobHash(version, 'mods/ref.jar'), hash);
+    expect(blob.getFile(hash)!.readAsBytesSync(), bytes);
+  });
+
+  test('update modifyByHash 引用缺失 blob 返回 400 且不留下半个版本', () async {
+    final missingHash = List.filled(64, 'a').join();
+    final beforeVersions = indexer.versionData.map((v) => v.version).toList();
+    final beforeCurrent = indexer.currentVersion;
+
+    final response = await updateResponse([
+      FileTask(
+        'mods/a.jar',
+        FileTaskType.modifyByHash,
+        Uint8List.fromList(utf8.encode(missingHash)),
+      ),
+    ]);
+
+    expect(response.statusCode, HttpStatus.badRequest);
+    final body = jsonDecode(await response.body()) as Map<String, dynamic>;
+    final error = body[WireKey.error] as Map<String, dynamic>;
+    expect(error[WireKey.code], WireError.invalidArgument);
+    expect(indexer.versionData.map((v) => v.version), beforeVersions);
+    expect(indexer.currentVersion, beforeCurrent);
+    expect(indexer.listFiles('v1').containsKey('mods/a.jar'), isTrue);
+  });
+
+  test('update 携带哈希引用但格式非法时返回 400', () async {
+    final response = await updateResponse([
+      FileTask(
+        'mods/bad.jar',
+        FileTaskType.addByHash,
+        Uint8List.fromList(utf8.encode('not-a-sha256')),
+      ),
+    ]);
+
+    expect(response.statusCode, HttpStatus.badRequest);
+    final body = jsonDecode(await response.body()) as Map<String, dynamic>;
+    final error = body[WireKey.error] as Map<String, dynamic>;
+    expect(error[WireKey.code], WireError.invalidArgument);
+  });
 }

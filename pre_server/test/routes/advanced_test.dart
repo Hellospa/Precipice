@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pre_server/job_handlers.dart';
+import 'package:pre_server/job_manager.dart';
+import 'package:pre_server/job_store.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
@@ -21,6 +24,7 @@ void main() {
   late File configFile;
   late ServerContext serverContext;
   late IndexerDatabase indexer;
+  late JobManager jobs;
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('advanced_route_test');
@@ -52,9 +56,13 @@ copyThreadCount = 2
       ..addData('blob', BlobStore('${tempDir.path}/base'))
       ..addData('indexer', indexer)
       ..addData('configPath', configFile.path);
+    jobs = JobManager(JobStore('${tempDir.path}/base')..open());
+    registerDefaultJobHandlers(jobs, serverContext);
+    serverContext.addData('jobs', jobs);
   });
 
   tearDown(() {
+    jobs.shutdown();
     indexer.close();
     if (tempDir.existsSync()) {
       tempDir.deleteSync(recursive: true);
@@ -253,32 +261,176 @@ copyThreadCount = 2
     expect(missing.statusCode, 400);
   });
 
-  test('copy_from 生成版本，内容未变化时 created=false', () async {
+  test('scan_covered_dirs 给出现有目录的同步建议', () async {
     final token = await reauth();
+    Directory('${minecraftDir.path}/shaderpacks').createSync();
+    Directory('${minecraftDir.path}/logs').createSync();
 
-    final first = await dataOf(
+    final data = await dataOf(
       await route.onRequest(
         contextFor({
-          WireKey.command: WireCommand.advancedCopyFrom,
+          WireKey.command: WireCommand.advancedScanCoveredDirs,
           WireKey.elevatedToken: token,
         }),
       ),
     );
-    final version = first[WireKey.version] as String;
+
+    final possible = data[WireKey.possibleCoveredDirs] as Map;
+    expect(possible['mods'], SyncMode.must.name);
+    expect(possible['config'], SyncMode.must.name);
+    expect(possible['shaderpacks'], SyncMode.optional.name);
+    expect(possible.containsKey('logs'), isFalse);
+  });
+
+  test('scan_covered_dirs 可以扫还没保存的目录，目录不存在返回 400', () async {
+    final token = await reauth();
+    final other = Directory('${tempDir.path}/other-mc')..createSync();
+    Directory('${other.path}/kubejs').createSync();
+
+    final data = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.advancedScanCoveredDirs,
+          WireKey.elevatedToken: token,
+          WireKey.minecraftDir: other.path,
+        }),
+      ),
+    );
+    expect(
+      (data[WireKey.possibleCoveredDirs] as Map)['kubejs'],
+      SyncMode.must.name,
+    );
+
+    final missing = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.advancedScanCoveredDirs,
+        WireKey.elevatedToken: token,
+        WireKey.minecraftDir: '${tempDir.path}/missing',
+      }),
+    );
+    expect(missing.statusCode, 400);
+  });
+
+  test('set_password 写回 config.toml，并作废旧凭据', () async {
+    final token = await reauth();
+
+    final data = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.advancedSetPassword,
+          WireKey.elevatedToken: token,
+          WireKey.password: 'new-password-1',
+        }),
+      ),
+    );
+    expect(data, isEmpty);
+
+    final config = configFromFile();
+    expect(config[WireConfig.password], 'new-password-1');
+    expect(config[WireConfig.passwordChanged], isTrue);
+
+    expect(serverContext.config[WireConfig.password], 'new-password-1');
+    expect(serverContext.passwordIsDefault, isFalse);
+    expect(serverContext.allowedTokens, isEmpty);
+    expect(serverContext.elevationTokens, isEmpty);
+
+    // 旧密码换不到提权 token，新密码可以。
+    final old = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.advancedReauth,
+        WireKey.password: 'pw',
+      }),
+    );
+    expect(old.statusCode, 401);
+
+    final fresh = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.advancedReauth,
+          WireKey.password: 'new-password-1',
+        }),
+      ),
+    );
+    expect(fresh[WireKey.elevatedToken], isNotEmpty);
+  });
+
+  test('set_password 拒绝过短的密码', () async {
+    final token = await reauth();
+    final response = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.advancedSetPassword,
+        WireKey.elevatedToken: token,
+        WireKey.password: '1234567',
+      }),
+    );
+    expect(response.statusCode, 400);
+    expect(serverContext.config[WireConfig.password], 'pw');
+  });
+
+  test('complete_setup 要先配好 minecraftDir，成功后 initialized 变 true', () async {
+    final token = await reauth();
+    serverContext.initialized = false;
+
+    // 目录为空：拒绝，状态不变。
+    final previous = serverContext.config[WireConfig.minecraftDir];
+    serverContext.config[WireConfig.minecraftDir] = '';
+    final rejected = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.advancedCompleteSetup,
+        WireKey.elevatedToken: token,
+      }),
+    );
+    expect(rejected.statusCode, 400);
+    expect(serverContext.initialized, isFalse);
+
+    serverContext.config[WireConfig.minecraftDir] = previous;
+    final data = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.advancedCompleteSetup,
+          WireKey.elevatedToken: token,
+        }),
+      ),
+    );
+    expect(data, isEmpty);
+    expect(serverContext.initialized, isTrue);
+  });
+
+  test('copy_from 生成版本，内容未变化时 created=false', () async {
+    final token = await reauth();
+
+    final firstResponse = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.advancedCopyFrom,
+        WireKey.elevatedToken: token,
+      }),
+    );
+    expect(firstResponse.statusCode, HttpStatus.accepted);
+    final first = await dataOf(firstResponse);
+    final firstJob = await _jobResult(
+      jobs,
+      Map<String, dynamic>.from(first[WireKey.job] as Map),
+    );
+    final version = firstJob[WireKey.version] as String;
     expect(version, startsWith('copy-'));
-    expect(first[WireKey.created], isTrue);
+    expect(firstJob[WireKey.created], isTrue);
     expect(indexer.listFiles(version), contains('mods/a.jar'));
     expect(
       indexer.versionData.map((node) => node.version),
       contains(version),
     );
 
-    final second = await dataOf(
-      await route.onRequest(
-        contextFor({
-          WireKey.command: WireCommand.advancedCopyFrom,
-          WireKey.elevatedToken: token,
-        }),
+    final second = await _jobResult(
+      jobs,
+      Map<String, dynamic>.from(
+        (await dataOf(
+          await route.onRequest(
+            contextFor({
+              WireKey.command: WireCommand.advancedCopyFrom,
+              WireKey.elevatedToken: token,
+            }),
+          ),
+        ))[WireKey.job] as Map,
       ),
     );
     expect(second[WireKey.created], isFalse);
@@ -301,4 +453,13 @@ copyThreadCount = 2
     );
     expect(response.statusCode, 401);
   });
+}
+
+Future<Map<String, dynamic>> _jobResult(
+  JobManager jobs,
+  Map<String, dynamic> job,
+) async {
+  final done = await jobs.waitForJob(job[WireKey.id] as int);
+  expect(done.status, WireJobStatus.succeeded, reason: done.errorMessage);
+  return done.result!;
 }

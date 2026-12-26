@@ -54,9 +54,36 @@ void main() {
     expect(AppSettings.instance.editorLineHeight, 1.8);
   });
 
+  testWidgets('字重分段和行号开关会立即更新设置并反映到预览', (tester) async {
+    await tester.pumpWidget(_host(const SettingsPage()));
+
+    expect(find.byKey(const Key('settings-editor-line-numbers')), findsNothing);
+
+    final bold = find.text('粗体');
+    await tester.ensureVisible(bold);
+    await tester.pumpAndSettle();
+    await tester.tap(bold);
+    await tester.pumpAndSettle();
+    expect(AppSettings.instance.editorFontWeight, FontWeight.w700);
+
+    final lineCountSwitch = find.byType(Switch);
+    await tester.ensureVisible(lineCountSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(lineCountSwitch);
+    await tester.pumpAndSettle();
+
+    expect(AppSettings.instance.editorLineCountEnabled, isTrue);
+    expect(
+      find.byKey(const Key('settings-editor-line-numbers')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('重置设置需要确认，确认后恢复默认值', (tester) async {
     await AppSettings.instance.setEditorFontSize(18);
     await AppSettings.instance.setEditorLineHeight(1.8);
+    await AppSettings.instance.setEditorFontWeight(FontWeight.w700);
+    await AppSettings.instance.setEditorLineCountEnabled(true);
     await LocaleController.instance.setLanguage(AppLanguages.supported.first);
 
     await tester.pumpWidget(_host(const SettingsPage()));
@@ -78,6 +105,8 @@ void main() {
 
     expect(AppSettings.instance.editorFontSize, 12);
     expect(AppSettings.instance.editorLineHeight, 1.4);
+    expect(AppSettings.instance.editorFontWeight, FontWeight.w400);
+    expect(AppSettings.instance.editorLineCountEnabled, isFalse);
     expect(LocaleController.instance.value, isNull);
 
     // 让 MsgStackData 的 4 秒自动消失计时器走完，避免测试结束时报 pending timer。

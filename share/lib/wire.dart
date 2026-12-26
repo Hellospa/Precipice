@@ -25,25 +25,36 @@
 /// | 端点 | command | 参数 | data |
 /// | --- | --- | --- | --- |
 /// | `POST /login` | `login` | `password` | `{token}` |
+/// | `POST /bootstrap` | `set_password` | `password` | `{token}`（只在还没设密码时可用） |
+/// | `POST /bootstrap` | `status` | — | `{hasPassword}`（公开，用来决定首次配置页的入口） |
 /// | `POST /api/finder` | `list` | `version?` `path` | `{version, path, defaultSyncMode, elements[]}` |
 /// | `POST /api/finder` | `read` | `version?` `path` | `{version, path, size, binary, tooLarge, content?}` |
 /// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}`（返回新版本名） |
 /// | `POST /api/buffer` | `update` | `version?` `tasks` | `{version, pending}` |
 /// | `POST /api/buffer` | `list` | `version?` | `{buffers[]}` |
-/// | `POST /api/buffer` | `publish` | `version?` | `{version, applied}`（version 是新版本名） |
+/// | `POST /api/buffer` | `publish` | `version?` | `{job}`（202，后台任务） |
 /// | `POST /api/buffer` | `discard` | `version?` | `{version, discarded}` |
+/// | `PUT /api/blobs/<sha256>` | —（原始二进制 body） | `size?`（query） | `{blobHash, size, existed}` |
+/// | `HEAD /api/blobs/<sha256>` | — | `size?`（query） | 200 存在 / 404 不存在 |
+/// | `POST /api/jobs` | `get` | `jobId` | `{job}` |
+/// | `POST /api/jobs` | `list` | `limit?` | `{jobs[]}` |
 /// | `POST /api/version` | `list` | — | `{versions[], currentVersion}` |
 /// | `POST /api/version` | `set_running` | `version` | `{version, currentVersion}` |
 /// | `POST /api/version` | `delete` | `version` | `{version, deleted[], currentVersion}` |
-/// | `POST /api/version` | `copy_to_base` | `version?` | `{version, created}` |
-/// | `POST /api/version` | `push_to_mc_server` | `version` | `{version}` |
+/// | `POST /api/version` | `copy_to_base` | `version?` | `{job}`（202，后台任务） |
+/// | `POST /api/version` | `push_to_mc_server` | `version` | `{job}`（202，后台任务） |
 /// | `POST /api/version` | `diff` | `version?` `baseVersion?` | `{version, baseVersion, counts, operations[]}` |
+/// | `POST /api/overview` | `stats` | — | `{startedAt, uptimeSeconds, httpsEnabled, initialized, protocolVersion, currentVersion, versions[], storage, rules, downloads}` |
+/// | `POST /api/downloads` | `active` | — | `{active, items[], totalDownloads, totalDownloadBytes, today…, week…, lastDownloadAt}`（下载活动与汇总） |
 /// | `POST /api/advanced` | `reauth` | `password` | `{elevatedToken, elevationExpiresAt}` |
 /// | `POST /api/advanced` | `info` | `elevatedToken` | `{minecraftDir, coveredDirs[], copyThreadCount, httpsEnabled, currentVersion}` |
 /// | `POST /api/advanced` | `add_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[], created}` |
 /// | `POST /api/advanced` | `remove_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[]}` |
 /// | `POST /api/advanced` | `set_minecraft_dir` | `elevatedToken` `minecraftDir` | `{minecraftDir}` |
-/// | `POST /api/advanced` | `copy_from` | `elevatedToken` `version?` | `{version, created}` |
+/// | `POST /api/advanced` | `scan_covered_dirs` | `elevatedToken` `minecraftDir?` | `{possibleCoveredDirs: {路径: "must"/"optional"}}` |
+/// | `POST /api/advanced` | `set_password` | `elevatedToken` `password` | `{}`（旧 token 作废） |
+/// | `POST /api/advanced` | `complete_setup` | `elevatedToken` | `{}`（之后不再引导首次配置） |
+/// | `POST /api/advanced` | `copy_from` | `elevatedToken` `version?` | `{job}`（202，后台任务） |
 /// | `POST /api/advanced` | `lock` | `elevatedToken?` | `{}` |
 /// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
 /// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
@@ -101,7 +112,11 @@ abstract final class Wire {
   ///
   /// v1：键名统一（`version` / `paths` / `name` / `childVersions` /
   /// `downloadCode` …），响应信封化，鉴权头统一为 Bearer。
-  static const int protocolVersion = 1;
+  ///
+  /// v2：大文件改用 `PUT /api/blobs/<sha256>` 原始二进制流上传，任务用
+  /// [FileTaskType.addByHash] / [FileTaskType.modifyByHash] 引用哈希；
+  /// `copy_from` / `publish` / `push_to_mc_server` 等长操作改为后台任务。
+  static const int protocolVersion = 2;
 
   /// Dart Frog 后端默认端口（与 pcli 的 `--backend-port`、UI 的 baseUrl 一致）。
   static const int defaultServerPort = 9000;
@@ -122,10 +137,26 @@ abstract final class Wire {
 /// 接口路径。
 abstract final class WireEndpoint {
   static const String login = '/login';
+
+  /// 首次配置的公开入口：只在服务端还没设置密码时可用。
+  static const String bootstrap = '/bootstrap';
+
   static const String api = '/api';
   static const String finder = '/api/finder';
   static const String version = '/api/version';
   static const String buffer = '/api/buffer';
+
+  /// 原始二进制 blob 的上传 / 存在性检查入口。
+  static const String blobs = '/api/blobs';
+
+  /// 后台任务状态查询入口。
+  static const String jobs = '/api/jobs';
+
+  /// 仪表盘用的只读统计：文件数、存储、同步模式分布、运行时长。
+  static const String overview = '/api/overview';
+
+  /// 下载统计：正在进行中的下载与历史流量。
+  static const String downloads = '/api/downloads';
 
   /// 高级设置：先用密码换短期提权 token，再执行配置/扫描操作。
   static const String advanced = '/api/advanced';
@@ -151,6 +182,26 @@ abstract final class WireKey {
   static const String path = 'path';
   static const String paths = 'paths';
   static const String tasks = 'tasks';
+
+  /// 后台任务相关字段。
+  static const String job = 'job';
+  static const String jobs = 'jobs';
+  static const String id = 'id';
+  static const String type = 'type';
+  static const String jobId = 'jobId';
+  static const String status = 'status';
+  static const String progress = 'progress';
+  static const String result = 'result';
+  static const String errorMessage = 'errorMessage';
+  static const String errorCode = 'errorCode';
+  static const String createdAt = 'createdAt';
+  static const String finishedAt = 'finishedAt';
+
+  /// `PUT /api/blobs/<hash>`：服务端此前是否已有该 blob。
+  static const String existed = 'existed';
+
+  /// `POST /api/jobs list`：调用方希望返回的最大条数。
+  static const String limit = 'limit';
 
   /// 缓冲区：还没发布的任务数（`update` / `list`）。
   static const String pending = 'pending';
@@ -190,6 +241,46 @@ abstract final class WireKey {
   static const String timestamp = 'timestamp';
   static const String currentVersion = 'currentVersion';
 
+  /// `/api/overview`：服务启动时间与运行秒数。
+  static const String startedAt = 'startedAt';
+  static const String uptimeSeconds = 'uptimeSeconds';
+
+  /// `/api/overview`：单个版本的文件数、总字节数、同步模式分布、
+  /// 一级目录文件数与最大文件。
+  static const String files = 'files';
+  static const String bytes = 'bytes';
+  static const String sync = 'sync';
+  static const String topDirs = 'topDirs';
+  static const String largestFile = 'largestFile';
+
+  /// `/api/overview`：blob 存储合计。
+  static const String storage = 'storage';
+  static const String blobs = 'blobs';
+  static const String referencedBytes = 'referencedBytes';
+  static const String dedupRatio = 'dedupRatio';
+
+  /// `/api/overview`：同步策略摘要。
+  static const String rules = 'rules';
+  static const String defaultMode = 'defaultMode';
+  static const String count = 'count';
+
+  /// `/api/overview`：协议版本，客户端可据此判断字段是否齐全。
+  static const String protocolVersion = 'protocolVersion';
+
+  /// `/api/overview` 的 `downloads` 与 `/api/downloads active` 的字段：
+  /// 进行中的下载、历史次数/流量。
+  static const String downloads = 'downloads';
+  static const String active = 'active';
+  static const String items = 'items';
+  static const String totalBytes = 'totalBytes';
+  static const String totalDownloads = 'totalDownloads';
+  static const String totalDownloadBytes = 'totalDownloadBytes';
+  static const String todayDownloads = 'todayDownloads';
+  static const String todayDownloadBytes = 'todayDownloadBytes';
+  static const String weekDownloads = 'weekDownloads';
+  static const String weekDownloadBytes = 'weekDownloadBytes';
+  static const String lastDownloadAt = 'lastDownloadAt';
+
   /// `delete` 实际删掉的版本名（含被删的根版本）。
   static const String deleted = 'deleted';
   static const String baseVersion = 'baseVersion';
@@ -206,6 +297,27 @@ abstract final class WireKey {
 
   /// 高级设置：服务端是否启用了 HTTPS。
   static const String httpsEnabled = 'httpsEnabled';
+
+  /// `/api/overview`：服务端的配置文件是不是现成的。
+  ///
+  /// `false` 表示这次启动时没找到 `config.toml`，服务端自己生成了一份默认
+  /// 配置（密码、下载码是随机的，`minecraftDir` 还是空的）。服务端能跑，但还
+  /// 没配好，UI 应该引导用户先把首次配置走完。旧服务端没有这个字段，按 `true`
+  /// 处理。
+  static const String initialized = 'initialized';
+
+  /// `/api/overview`：密码是否还是自动生成的默认值。
+  ///
+  /// `true` 表示密码从没改过（`config.toml` 里 `passwordChanged = false`），
+  /// UI 要提示“这个密码没改过，很容易被未经授权的人利用”。旧服务端没有这个
+  /// 字段，按 `false` 处理，不会误报。
+  static const String passwordIsDefault = 'passwordIsDefault';
+
+  /// `scan_covered_dirs` 的返回：可选的同步目录（相对路径 -> 建议的同步模式）。
+  static const String possibleCoveredDirs = 'possibleCoveredDirs';
+
+  /// `/bootstrap status`：服务端是否已经设置过管理员密码。
+  static const String hasPassword = 'hasPassword';
 
   /// 高级设置：密码二次验证后签发的短期 token。
   static const String elevatedToken = 'elevatedToken';
@@ -234,6 +346,13 @@ abstract final class WireKey {
 /// POST 请求里的 `command` 取值。
 abstract final class WireCommand {
   static const String login = 'login';
+
+  /// `/bootstrap`：服务端还没设密码时，用它设置第一个管理员密码。
+  static const String bootstrapSetPassword = 'set_password';
+
+  /// `/bootstrap`：公开查询服务端有没有设置过密码（首次配置页用来决定
+  /// 是「设置密码」还是「输入当前密码」）。
+  static const String bootstrapStatus = 'status';
   static const String fileList = 'list';
   static const String fileRead = 'read';
   static const String fileUpdate = 'update';
@@ -244,12 +363,21 @@ abstract final class WireCommand {
   static const String bufferPublish = 'publish';
   static const String bufferDiscard = 'discard';
 
+  static const String jobGet = 'get';
+  static const String jobList = 'list';
+
   static const String versionList = 'list';
   static const String versionSetRunning = 'set_running';
   static const String versionDelete = 'delete';
   static const String versionCopyToBase = 'copy_to_base';
   static const String versionPushToMcServer = 'push_to_mc_server';
   static const String versionDiff = 'diff';
+
+  /// `/api/overview` 的统计命令。
+  static const String overviewStats = 'stats';
+
+  /// `/api/downloads`：只看正在进行的下载，供仪表盘高频轮询。
+  static const String downloadsActive = 'active';
   static const String downloadCurrentVersion = 'get_current_version';
   static const String download = 'download';
   static const String downloadGetCoveredDir = 'get_covered_dirs';
@@ -263,6 +391,15 @@ abstract final class WireCommand {
   static const String advancedSetMinecraftDir = 'set_minecraft_dir';
   static const String advancedCopyFrom = 'copy_from';
   static const String advancedLock = 'lock';
+
+  /// 首次配置：把新密码写回 `config.toml`（旧的登录/提权 token 全部作废）。
+  static const String advancedSetPassword = 'set_password';
+
+  /// 首次配置：扫描 Minecraft 目录，返回建议同步的目录与模式。
+  static const String advancedScanCoveredDirs = 'scan_covered_dirs';
+
+  /// 首次配置：标记服务端已经配好（之后登录不再引导首次配置）。
+  static const String advancedCompleteSetup = 'complete_setup';
 }
 
 /// 错误响应里的 `error.code` 取值。
@@ -279,13 +416,49 @@ abstract final class WireError {
   static const String blobMissing = 'blob_missing';
   static const String internalError = 'internal_error';
 
+  /// 有后台任务正在排队或执行，写操作暂时拒绝；客户端应等待任务结束后重试。
+  static const String jobInProgress = 'job_in_progress';
+
+  /// 原始上传的字节内容与 URL 里的 SHA-256 不一致。
+  static const String hashMismatch = 'hash_mismatch';
+
+  /// 原始上传的字节数与声明（Content-Length / size）不一致。
+  static const String sizeMismatch = 'size_mismatch';
+
   /// 高级设置：密码验证已过期或没带提权 token，需要重新输入密码。
   static const String reauthRequired = 'reauth_required';
+
+  /// `/bootstrap`：服务端已经有密码了，不再接受首次配置请求。
+  static const String alreadyConfigured = 'already_configured';
+}
+
+/// `/api/jobs` 的 job.type 取值。
+abstract final class WireJobType {
+  static const String copyFrom = 'copy_from';
+  static const String bufferPublish = 'publish_buffer';
+  static const String pushToMcServer = 'push_to_mc_server';
+}
+
+/// `/api/jobs` 的 job.status 取值。
+abstract final class WireJobStatus {
+  static const String queued = 'queued';
+  static const String running = 'running';
+  static const String succeeded = 'succeeded';
+  static const String failed = 'failed';
+
+  static const Set<String> terminal = {succeeded, failed};
 }
 
 /// 服务端 `resources/config.toml` 里的键名。
 abstract final class WireConfig {
   static const String password = 'password';
+
+  /// 密码是否已经改过：`false` 表示还是首次启动自动生成的默认密码。
+  ///
+  /// 由服务端维护（生成默认配置时写 `false`，`set_password` 改成 `true`）；
+  /// 手工改了密码但没动这个键时会被保守地当成“还没改”。缺省按 `true` 处理。
+  static const String passwordChanged = 'passwordChanged';
+
   static const String downloadCode = 'downloadCode';
   static const String maxDownloadPackCount = 'maxDownloadPackCount';
   static const String minecraftDir = 'minecraftDir';

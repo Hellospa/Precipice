@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/buffer_store.dart';
+import 'package:pre_server/job_guard.dart';
+import 'package:pre_server/job_manager.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
-import 'package:pre_server/sync.dart';
 import 'package:pre_server/version_compare.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
@@ -29,8 +32,10 @@ import 'package:share/share.dart';
 /// - `delete`：`{"version": ..., "deleted": [...], "currentVersion": ...}`
 ///   （删掉的是这个版本和版本树上从它派生出来的所有版本；
 ///   运行版本被删时，`currentVersion` 会退回最近的存活版本）
-/// - `copy_to_base`：`{"version": ..., "created": true|false}`
-/// - `push_to_mc_server`：`{"version": ...}`
+/// - `copy_to_base`：`{"job": {...}}`（202；任务完成后 result 为
+///   `{"version": ..., "created": true|false}`）
+/// - `push_to_mc_server`：`{"job": {...}}`（202；任务完成后 result 为
+///   `{"version": ...}`）
 /// - `diff`：`{"version": ..., "baseVersion": ..., "counts": {...},
 ///   "operations": [...]}`（形状见 `share/lib/wire.dart` 的"对比结果"）
 Future<Response> onRequest(RequestContext context) =>
@@ -74,6 +79,7 @@ Response _list(ServerContext context) {
 ///
 /// 客户端 `get_current_version` 拿到的就是它；版本面板据此打“运行中”标记。
 Response _setRunning(WireRequest request, ServerContext context) {
+  ensureNoActiveJob(context);
   final indexer = context.data['indexer'] as IndexerDatabase;
   final version = request.requiredString(WireKey.version);
   if (!indexer.versionData.any((node) => node.version == version)) {
@@ -90,6 +96,7 @@ Response _setRunning(WireRequest request, ServerContext context) {
 ///
 /// 至少保留一个版本：全删掉会让客户端拿不到任何可同步的版本。
 Future<Response> _delete(WireRequest request, ServerContext context) async {
+  ensureNoActiveJob(context);
   final indexer = context.data['indexer'] as IndexerDatabase;
   final version = request.requiredString(WireKey.version);
   final subtree = indexer.versionTreeOf(version);
@@ -115,35 +122,40 @@ Future<Response> _delete(WireRequest request, ServerContext context) async {
   });
 }
 
-Future<Response> _copyToBase(
+Response _copyToBase(
   WireRequest request,
   ServerContext context,
-) async {
+) {
+  ensureNoActiveJob(context);
   final version =
       request.optionalString(WireKey.version) ??
       'copy-${DateTime.now().toIso8601String()}';
-  final created = await copyFrom(
-    store: context.data['blob'] as BlobStore,
-    indexer: context.data['indexer'] as IndexerDatabase,
-    config: context.config,
-    version: version,
+  final jobs = context.data['jobs'] as JobManager;
+  final job = jobs.enqueue(
+    WireJobType.copyFrom,
+    {WireKey.version: version},
   );
-  return wireOk({WireKey.version: version, WireKey.created: created});
+  return wireOk(
+    {WireKey.job: job.toJson()},
+    statusCode: HttpStatus.accepted,
+  );
 }
 
-Future<Response> _pushToMcServer(
+Response _pushToMcServer(
   WireRequest request,
   ServerContext context,
-) async {
+) {
+  ensureNoActiveJob(context);
   final version = request.requiredString(WireKey.version);
-  await copyTo(
-    store: context.data['blob'] as BlobStore,
-    indexer: context.data['indexer'] as IndexerDatabase,
-    version: version,
-    deleteMissing: true,
-    config: context.config,
+  final jobs = context.data['jobs'] as JobManager;
+  final job = jobs.enqueue(
+    WireJobType.pushToMcServer,
+    {WireKey.version: version},
   );
-  return wireOk({WireKey.version: version});
+  return wireOk(
+    {WireKey.job: job.toJson()},
+    statusCode: HttpStatus.accepted,
+  );
 }
 
 /// 对比两个版本：把 `baseVersion` 变成 `version` 要做哪些操作。

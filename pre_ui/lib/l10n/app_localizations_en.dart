@@ -113,10 +113,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidebarSettings => 'Settings';
 
   @override
-  String get dashboardPlaceholder =>
-      'Runtime status and statistics will appear here.';
-
-  @override
   String get settingsTitle => 'Settings';
 
   @override
@@ -167,6 +163,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Vertical spacing between lines. Default is 1.4.';
 
   @override
+  String get settingsEditorFontWeightTitle => 'Font weight';
+
+  @override
+  String get settingsEditorFontWeightHint =>
+      'Weight of the editor text. Default is regular.';
+
+  @override
+  String get settingsEditorFontWeightRegular => 'Regular';
+
+  @override
+  String get settingsEditorFontWeightBold => 'Bold';
+
+  @override
+  String get settingsEditorLineCountTitle => 'Line numbers';
+
+  @override
+  String get settingsEditorLineCountHint =>
+      'Show line numbers to the left of the editor.';
+
+  @override
   String get settingsEditorPreview => 'Preview';
 
   @override
@@ -198,7 +214,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsResetConfirmMessage =>
-      'Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.';
+      'Language returns to follow system, and editor size, line height, font weight and line numbers return to defaults. You stay signed in; files and pending changes are untouched.';
 
   @override
   String get settingsResetConfirm => 'Reset';
@@ -429,7 +445,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dropOverlayHint =>
-      'Upload any file type here. More than 100MB files are not supported.';
+      'Upload any file type. Large files are uploaded as raw binary streams.';
 
   @override
   String get tileMenuOpen => 'Open';
@@ -590,4 +606,518 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bufferOperationChangeSyncMode => 'Sync mode';
+
+  @override
+  String get dashboardSubtitle => 'Server overview';
+
+  @override
+  String get dashboardAutoRefresh => 'Auto refresh 60s';
+
+  @override
+  String get dashboardRefresh => 'Refresh';
+
+  @override
+  String get dashboardServiceRunning => 'Service running';
+
+  @override
+  String get dashboardServiceError => 'Service unavailable';
+
+  @override
+  String get dashboardCopyAddress => 'Copy address';
+
+  @override
+  String get dashboardAddressCopied => 'Address copied';
+
+  @override
+  String get dashboardDriftTitle => 'A newer version is not running';
+
+  @override
+  String get dashboardViewDiff => 'View diff';
+
+  @override
+  String get dashboardCurrentVersion => 'Running version';
+
+  @override
+  String get dashboardRunning => 'Running';
+
+  @override
+  String get dashboardPending => 'Unpublished changes';
+
+  @override
+  String get dashboardNoPending => 'No unpublished changes';
+
+  @override
+  String get dashboardVersionCountLabel => 'Versions';
+
+  @override
+  String get dashboardNoVersions => 'No versions yet';
+
+  @override
+  String get dashboardStorage => 'Storage';
+
+  @override
+  String get dashboardStorageUnknown => 'Waiting for server stats';
+
+  @override
+  String get dashboardTimeline => 'Version timeline';
+
+  @override
+  String get dashboardViewAll => 'View all';
+
+  @override
+  String get dashboardTypeSync => 'Sync';
+
+  @override
+  String get dashboardTypeWeb => 'Web edit';
+
+  @override
+  String get dashboardTypeOther => 'Version';
+
+  @override
+  String get dashboardDiffTitle => 'Running vs latest';
+
+  @override
+  String get dashboardDiffCompare => 'Compare in Manager';
+
+  @override
+  String get dashboardDiffAdd => 'Added';
+
+  @override
+  String get dashboardDiffModify => 'Modified';
+
+  @override
+  String get dashboardDiffDelete => 'Deleted';
+
+  @override
+  String get dashboardDiffUnchanged => 'Unchanged';
+
+  @override
+  String get dashboardDiffUpToDate => 'The running version is the latest.';
+
+  @override
+  String get dashboardDiffUnavailable => 'Diff is unavailable right now.';
+
+  @override
+  String get dashboardStatus => 'Server status';
+
+  @override
+  String get dashboardNormal => 'Healthy';
+
+  @override
+  String get dashboardStatusRuntime => 'Status';
+
+  @override
+  String get dashboardStatusUptime => 'Uptime';
+
+  @override
+  String get dashboardStatusAccess => 'Access';
+
+  @override
+  String get dashboardStatusIndex => 'Index';
+
+  @override
+  String get dashboardStatusPolicy => 'Sync policy';
+
+  @override
+  String get dashboardStatusStarted => 'Started';
+
+  @override
+  String get dashboardPendingAction => 'Publish or discard in Manager';
+
+  @override
+  String get dashboardComposition => 'Content';
+
+  @override
+  String get dashboardEmptyBody =>
+      'Run copyFrom in Advanced settings, then publish a version.';
+
+  @override
+  String get dashboardOpenManager => 'Open Manager';
+
+  @override
+  String get dashboardLoadFailed => 'Failed to load the dashboard';
+
+  @override
+  String get dashboardRetry => 'Retry';
+
+  @override
+  String get dashboardJustNow => 'just now';
+
+  @override
+  String get dashboardRootDir => 'root';
+
+  @override
+  String get dashboardStatsUnavailable => 'Statistics unavailable';
+
+  @override
+  String dashboardLastUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String dashboardDriftBody(String version, int files) {
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return '$version has $filesString more files than the running version; clients still sync the old content.';
+  }
+
+  @override
+  String dashboardDriftBodyNoCount(String version) {
+    return '$version is newer than the running version; clients still sync the old content.';
+  }
+
+  @override
+  String dashboardFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString files';
+  }
+
+  @override
+  String dashboardPendingCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString changes';
+  }
+
+  @override
+  String dashboardPendingDetail(int versions, String time) {
+    final intl.NumberFormat versionsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String versionsString = versionsNumberFormat.format(versions);
+
+    return '$versionsString versions · $time';
+  }
+
+  @override
+  String dashboardVersionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
+  }
+
+  @override
+  String dashboardLatest(String time) {
+    return 'Latest $time';
+  }
+
+  @override
+  String dashboardStorageDetail(String saved, int blobs) {
+    final intl.NumberFormat blobsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String blobsString = blobsNumberFormat.format(blobs);
+
+    return '$saved% deduplicated · $blobsString blobs';
+  }
+
+  @override
+  String dashboardTimelineFooter(int count, String earliest) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString versions · earliest $earliest';
+  }
+
+  @override
+  String dashboardDescSyncedFrom(String name) {
+    return 'Synced from $name';
+  }
+
+  @override
+  String dashboardDescWebUpdate(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Web edit · $countString changes';
+  }
+
+  @override
+  String dashboardDescPublished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Published $countString changes';
+  }
+
+  @override
+  String dashboardDiffNote(int files) {
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return 'Latest version has $filesString files; counts are relative to the running version.';
+  }
+
+  @override
+  String dashboardIndexDetail(int versions, int files) {
+    final intl.NumberFormat versionsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String versionsString = versionsNumberFormat.format(versions);
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return '$versionsString versions · $filesString records';
+  }
+
+  @override
+  String dashboardPolicyDetail(String mode, int rules) {
+    final intl.NumberFormat rulesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String rulesString = rulesNumberFormat.format(rules);
+
+    return 'Default $mode · $rulesString rules';
+  }
+
+  @override
+  String dashboardCompositionLargest(String size, String percent) {
+    return 'Largest file $size, $percent% of the version';
+  }
+
+  @override
+  String dashboardCompositionModes(String mode) {
+    return 'All files use $mode mode';
+  }
+
+  @override
+  String dashboardOtherDirs(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Other $countString';
+  }
+
+  @override
+  String dashboardMinutesAgo(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '$minutesString min ago';
+  }
+
+  @override
+  String dashboardHoursAgo(int hours) {
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+
+    return '$hoursString hr ago';
+  }
+
+  @override
+  String dashboardDaysAgo(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString days ago';
+  }
+
+  @override
+  String dashboardUptimeDays(int days, int hours) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+
+    return '${daysString}d ${hoursString}h';
+  }
+
+  @override
+  String dashboardUptimeHours(int hours, int minutes) {
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '${hoursString}h ${minutesString}m';
+  }
+
+  @override
+  String dashboardUptimeMinutes(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '${minutesString}m';
+  }
+
+  @override
+  String dashboardPort(String port) {
+    return 'Port $port';
+  }
+
+  @override
+  String get dashboardNoRunningVersion => 'No running version';
+
+  @override
+  String get dashboardDownloads => 'Downloads';
+
+  @override
+  String get dashboardDownloadsIdle => 'Idle';
+
+  @override
+  String get dashboardNoActiveDownloads => 'No active downloads';
+
+  @override
+  String get dashboardDownloadsToday => 'Today';
+
+  @override
+  String get dashboardDownloadsWeek => 'Last 7 days';
+
+  @override
+  String get dashboardDownloadsTotal => 'All time';
+
+  @override
+  String get dashboardDownloadsEmpty => 'No downloads yet';
+
+  @override
+  String dashboardDownloading(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString downloading';
+  }
+
+  @override
+  String dashboardDownloadCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString downloads';
+  }
+
+  @override
+  String dashboardMoreActive(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '+$countString more';
+  }
+
+  @override
+  String dashboardLastDownload(String time) {
+    return 'Last download $time';
+  }
+
+  @override
+  String get setupTitle => 'First-time setup';
+
+  @override
+  String get setupSubtitle =>
+      'The server generated a default configuration. Finish the steps below to start syncing.';
+
+  @override
+  String get setupBootstrapTitle => 'Set the admin password';
+
+  @override
+  String get setupBootstrapHint =>
+      'The server has no password yet. Set one with at least 8 characters; you will use it to sign in and to confirm advanced actions.';
+
+  @override
+  String get setupBootstrapAction => 'Set and continue';
+
+  @override
+  String get setupUnlockTitle => 'Enter the current admin password';
+
+  @override
+  String get setupUnlockHint =>
+      'Advanced settings require password verification; it stays valid for 10 minutes.';
+
+  @override
+  String get setupUnlockAction => 'Verify';
+
+  @override
+  String get setupPasswordDefaultWarning =>
+      'This password was generated automatically on first start and has never been changed. It is stored in config.toml, so anyone who can read that file can sign in. Replace it with a password only you know.';
+
+  @override
+  String get setupPasswordNew => 'New password (at least 8 characters)';
+
+  @override
+  String get setupPasswordConfirm => 'Repeat the new password';
+
+  @override
+  String get setupPasswordMismatch => 'The passwords do not match.';
+
+  @override
+  String get setupDirSection => 'Minecraft directory';
+
+  @override
+  String get setupDirHint =>
+      'Point at the version folder, e.g. D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge';
+
+  @override
+  String get setupDirsSection => 'Directories to sync';
+
+  @override
+  String get setupDirsHint =>
+      'Checked directories are added to the sync list: “Must” is required for the pack to work, “Optional” is up to you.';
+
+  @override
+  String get setupDirsRescan => 'Scan again';
+
+  @override
+  String get setupDirsEmpty => 'No candidate directories found.';
+
+  @override
+  String get setupDirsCovered => 'Already synced';
+
+  @override
+  String get setupScanSection => 'Create the first version';
+
+  @override
+  String get setupScanHint =>
+      'Scan the Minecraft directory, store its files on the server and make it the current version.';
+
+  @override
+  String get setupScanAction => 'Start scanning';
+
+  @override
+  String setupScanDone(String version) {
+    return 'Created version $version and set it as current.';
+  }
+
+  @override
+  String get setupDoneSection => 'Setup complete';
+
+  @override
+  String get setupDoneHint =>
+      'First-time setup is done. You can sync files in the manager and adjust sync options in settings.';
+
+  @override
+  String setupStepCounter(int index, int total) {
+    return 'Step $index of $total';
+  }
+
+  @override
+  String get setupContinue => 'Continue';
+
+  @override
+  String get setupSkip => 'Later';
+
+  @override
+  String get setupFinish => 'Open manager';
 }

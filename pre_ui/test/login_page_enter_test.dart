@@ -15,13 +15,20 @@ Widget _host() {
     locale: const Locale('en'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    routes: {'/manager': (_) => const Scaffold(body: Text('manager-page'))},
+    routes: {
+      '/setup': (_) => const Scaffold(body: Text('setup-page')),
+      '/manager': (_) => const Scaffold(body: Text('manager-page')),
+    },
     home: const LoginPage(),
   );
 }
 
 http.Response _okResponse() =>
     http.Response('{"ok":true,"data":{"token":"token-1"}}', 200);
+
+/// 登录之后会再查一次 `/api/overview` 判断要不要走首次配置。
+http.Response _statsResponse() =>
+    http.Response('{"ok":true,"data":{"initialized":true}}', 200);
 
 /// 推进到页面稳定：grid 一直有动画，只能按固定时长 pump。
 Future<void> _settleFrames(WidgetTester tester) async {
@@ -47,12 +54,35 @@ void main() {
       },
       () => MockClient((request) async {
         requests.add(request);
-        return _okResponse();
+        return request.url.path.endsWith('/api/overview')
+            ? _statsResponse()
+            : _okResponse();
       }),
     );
 
-    expect(requests, hasLength(1));
+    // 登录 + 查一次服务端状态。
+    expect(requests, hasLength(2));
     expect(find.text('manager-page'), findsOneWidget);
+  });
+
+  testWidgets('服务端还没设密码时，直接去首次配置页', (tester) async {
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(_host());
+        await tester.enterText(find.byType(TextField), 'anything');
+        await tester.testTextInput.receiveAction(TextInputAction.go);
+        await _settleFrames(tester);
+      },
+      () => MockClient(
+        (_) async => http.Response(
+          '{"ok":false,"error":{"code":"not_configured",'
+          '"message":"No password configured yet"}}',
+          409,
+        ),
+      ),
+    );
+
+    expect(find.text('setup-page'), findsOneWidget);
   });
 
   testWidgets('请求进行中再按回车不会重复提交', (tester) async {

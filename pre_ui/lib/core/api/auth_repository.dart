@@ -8,6 +8,10 @@ enum AuthOutcome {
   success,
   alreadyAuthenticated,
   invalidCredentials,
+
+  /// 服务端还没设置密码（`/login` 返回 409 `not_configured`）：
+  /// 客户端要去首次配置页设置一个密码。
+  needsSetup,
   connectivityError,
 }
 
@@ -41,7 +45,39 @@ class AuthRepository {
       if (error.code == ApiErrorCode.alreadyAuthenticated) {
         return const LoginResult(AuthOutcome.alreadyAuthenticated);
       }
+      // 服务端还没设密码：任何密码都进不去，引导到首次配置页。
+      if (error.wireCode == WireError.notConfigured) {
+        return const LoginResult(AuthOutcome.needsSetup);
+      }
       rethrow;
     }
+  }
+
+  /// 服务端有没有设置过管理员密码（公开的 `/bootstrap status`）。
+  ///
+  /// 首次配置页用它决定先显示「设置密码」还是「输入当前密码」。
+  Future<bool> hasPassword() async {
+    final response = await _client.post(WireEndpoint.bootstrap, {
+      WireKey.command: WireCommand.bootstrapStatus,
+    });
+    final data = response.unwrapEnvelope();
+    return data is Map && data[WireKey.hasPassword] == true;
+  }
+
+  /// 服务端还没设置密码时，用它设置第一个密码。
+  ///
+  /// 成功后直接拿到登录 token 并保存，调用方不用再走一次 [login]。
+  Future<void> setInitialPassword(String password) async {
+    final response = await _client.post(WireEndpoint.bootstrap, {
+      WireKey.command: WireCommand.bootstrapSetPassword,
+      WireKey.password: password,
+    });
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    final token = data[WireKey.token] as String? ?? '';
+    if (token.isEmpty) {
+      throw StateError('服务端没有返回登录 token。');
+    }
+    await SessionStore.instance.saveToken(token);
   }
 }

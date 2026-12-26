@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pre_server/download_monitor.dart';
+import 'package:pre_server/download_store.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
@@ -21,18 +23,22 @@ void main() {
   late ServerContext serverContext;
   late IndexerDatabase indexer;
   late BlobStore blob;
+  late DownloadMonitor monitor;
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('download_test');
     indexer = IndexerDatabase(tempDir.path)..init();
     blob = BlobStore(tempDir.path);
+    monitor = DownloadMonitor(store: DownloadStore(tempDir.path)..open());
     serverContext = ServerContext()
       ..config = {WireConfig.maxDownloadPackCount: 50}
       ..addData('indexer', indexer)
-      ..addData('blob', blob);
+      ..addData('blob', blob)
+      ..addData('downloads', monitor);
   });
 
   tearDown(() {
+    monitor.close();
     indexer.close();
     if (tempDir.existsSync()) {
       tempDir.deleteSync(recursive: true);
@@ -115,6 +121,12 @@ void main() {
     expect(files['mods/sub/b.jar'], [4, 5]);
     // 版本隔离：v2 的内容不能混进来。
     expect(files['mods/a.jar'], isNot([9]));
+
+    // 统计：下载结束后在途记录清零，完成次数与流量各加 1。
+    final stats = monitor.snapshot();
+    expect(stats[WireKey.active], 0);
+    expect(stats[WireKey.totalDownloads], 1);
+    expect(stats[WireKey.totalDownloadBytes], greaterThan(0));
   });
 
   test('没给版本时用 currentVersion', () async {
@@ -218,5 +230,31 @@ void main() {
     );
 
     expect(response.statusCode, HttpStatus.badRequest);
+  });
+
+  test('大文件下载流式产出：Content-Length 准确、首块只是 zip 头', () async {
+    final data = Uint8List.fromList(
+      List.generate(512 * 1024, (i) => (i * 13 + 5) & 0xff),
+    );
+    put('v1', 'mods/large.bin', data);
+
+    final response = await route.onRequest(
+      context(body(version: 'v1', paths: ['mods/large.bin'])),
+    );
+    expect(response.statusCode, HttpStatus.ok);
+    final chunks = await response.bytes().toList();
+    final total = chunks.fold<int>(0, (sum, chunk) => sum + chunk.length);
+
+    expect(response.headers['content-length'], '$total');
+    // 第一块是本地 zip 头 + 文件名，不是整个 512KB 文件/压缩包。
+    expect(chunks.first.length, lessThan(data.length ~/ 10));
+
+    final archive = ZipDecoder().decodeBytes(
+      Uint8List.fromList([for (final chunk in chunks) ...chunk]),
+    );
+    final file = archive.files.single;
+    expect(file.name, 'mods/large.bin');
+    expect(file.size, data.length);
+    expect(file.content as List<int>, data);
   });
 }

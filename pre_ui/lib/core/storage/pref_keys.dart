@@ -21,4 +21,10 @@ abstract final class PrefKeys {
 
   /// 文本编辑器的行高（double，只接受 1.2 / 1.4 / 1.6 / 1.8）。
   static const String settingsEditorLineHeight = "settings.editor.lineHeight";
+
+  /// 文本编辑器的字体粗细（int，FontWeight.value：400 / 600 / 700）。
+  static const String settingsEditorFontWeight = "settings.editor.fontWeight";
+
+  /// 是否在编辑器左侧显示行号。
+  static const String settingsEditorLineCount = "settings.editor.lineCount";
 }

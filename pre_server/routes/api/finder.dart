@@ -1,5 +1,6 @@
 import 'package:dart_frog/dart_frog.dart';
 import 'package:pre_server/file_update.dart';
+import 'package:pre_server/job_guard.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/text_file.dart';
@@ -124,6 +125,7 @@ Response _read(WireRequest request) {
 /// `get_current_version` 拿到的是新版本名，因此会去同步新版本。
 Response _update(WireRequest request) {
   final serverContext = request.context.read<ServerContext>();
+  ensureNoActiveJob(serverContext);
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
   final blob = serverContext.data['blob'] as BlobStore;
   final baseVersion = resolveVersion(indexer, request.requestedVersion);

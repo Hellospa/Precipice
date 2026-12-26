@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/api/file_repository.dart';
 import 'package:pre_ui/core/models/element_data.dart';
@@ -103,6 +104,8 @@ class FileBrowserController extends ChangeNotifier {
       switch (task.type) {
         case FileTaskType.add:
         case FileTaskType.modify:
+        case FileTaskType.addByHash:
+        case FileTaskType.modifyByHash:
           // 拖拽进来的都是文件；同名文件只是换内容，不重复加一条。
           if (!result.any((entry) => entry.name == name)) {
             result.add(
@@ -290,7 +293,11 @@ class FileBrowserController extends ChangeNotifier {
     final tasks = optimizeTasks(tasks1);
     final String newVersion;
     try {
-      newVersion = await _repository.update(tasks, version: _currentVersion);
+      final prepared = await _prepareTasksForUpload(tasks);
+      newVersion = await _repository.update(
+        prepared,
+        version: _currentVersion,
+      );
     } on ApiException catch (error) {
       MsgStackData().pushError(error);
       rethrow;
@@ -321,7 +328,8 @@ class FileBrowserController extends ChangeNotifier {
     }
     final tasks = optimizeTasks(tasks1);
     try {
-      await _repository.updateToBuffer(tasks, version: _currentVersion);
+      final prepared = await _prepareTasksForUpload(tasks);
+      await _repository.updateToBuffer(prepared, version: _currentVersion);
     } on ApiException catch (error) {
       MsgStackData().pushError(error);
       rethrow;
@@ -330,6 +338,40 @@ class FileBrowserController extends ChangeNotifier {
     _rebuild();
     await reload();
     return true;
+  }
+
+  /// 内容类任务先按原始二进制上传到内容寻址的 blob，再把本地任务替换成
+  /// `addByHash` / `modifyByHash`（appendData 是 64 位 SHA-256 的 UTF-8）。
+  ///
+  /// 这样交给 `/api/finder` 或 `/api/buffer` 的 JSON tasks 只包含路径、操作
+  /// 和哈希，不再携带大文件字节。上传失败时任务仍留在本地队列，重试可继续；
+  /// 相同哈希在本次提交里只上传一次，之前已存在的 blob 通过 HEAD 跳过。
+  Future<List<FileTask>> _prepareTasksForUpload(List<FileTask> tasks) async {
+    final prepared = <FileTask>[];
+    final handledHashes = <String>{};
+    for (final task in tasks) {
+      final isAdd = task.type == FileTaskType.add;
+      final isModify = task.type == FileTaskType.modify;
+      if (!isAdd && !isModify) {
+        prepared.add(task);
+        continue;
+      }
+      final bytes = task.appendData;
+      final hash = sha256.convert(bytes).toString();
+      if (handledHashes.add(hash)) {
+        if (!await _repository.blobExists(hash, size: bytes.length)) {
+          await _repository.uploadBlob(hash, bytes);
+        }
+      }
+      prepared.add(
+        FileTask(
+          task.path,
+          isAdd ? FileTaskType.addByHash : FileTaskType.modifyByHash,
+          Uint8List.fromList(utf8.encode(hash)),
+        ),
+      );
+    }
+    return prepared;
   }
 
   void _refreshUiFiles() {

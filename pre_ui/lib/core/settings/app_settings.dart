@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 import '../i18n/locale_controller.dart';
 import '../storage/app_preferences.dart';
@@ -19,15 +20,36 @@ class AppSettings extends ChangeNotifier {
   static const int defaultEditorFontSize = 12;
   static const double defaultEditorLineHeight = 1.4;
 
+  /// 允许的字体粗细；只提供常用档位，读取旧值时归一到最近的一档。
+  ///
+  /// 字体资源只有 FiraCode Regular，w700 由引擎合成粗体；中间档位在
+  /// 当前字体下看不出区别，所以不放进界面。
+  static const List<FontWeight> editorFontWeights = [
+    FontWeight.w400,
+    FontWeight.w700,
+  ];
+
+  static const FontWeight defaultEditorFontWeight = FontWeight.w400;
+
+  /// 默认不显示行号，保持加入该选项之前的编辑器外观。
+  static const bool defaultEditorLineCountEnabled = false;
+
   /// 允许的行高；界面只提供这几档，读取旧值时也归一到最近的一档。
   static const List<double> editorLineHeights = [1.2, 1.4, 1.6, 1.8];
 
   int _editorFontSize = defaultEditorFontSize;
   double _editorLineHeight = defaultEditorLineHeight;
+  FontWeight _editorFontWeight = defaultEditorFontWeight;
+  bool _editorLineCountEnabled = defaultEditorLineCountEnabled;
 
   int get editorFontSize => _editorFontSize;
 
   double get editorLineHeight => _editorLineHeight;
+
+  FontWeight get editorFontWeight => _editorFontWeight;
+
+  /// 是否在编辑器左侧显示行号。
+  bool get editorLineCountEnabled => _editorLineCountEnabled;
 
   /// 启动时在 `AppPreferences.init()` 之后调用。
   ///
@@ -51,6 +73,20 @@ class AppSettings extends ChangeNotifier {
     );
     if (lineHeight != null) {
       _editorLineHeight = _nearestLineHeight(lineHeight);
+    }
+
+    final fontWeight = AppPreferences.instance.getIntSync(
+      PrefKeys.settingsEditorFontWeight,
+    );
+    if (fontWeight != null) {
+      _editorFontWeight = _nearestFontWeight(fontWeight);
+    }
+
+    final lineCount = AppPreferences.instance.getBoolSync(
+      PrefKeys.settingsEditorLineCount,
+    );
+    if (lineCount != null) {
+      _editorLineCountEnabled = lineCount;
     }
   }
 
@@ -98,6 +134,49 @@ class AppSettings extends ChangeNotifier {
     return saved;
   }
 
+  /// 设置编辑器字体粗细；不在预设档位里的值会归一到最近的一档。
+  Future<bool> setEditorFontWeight(FontWeight value) async {
+    final next = _nearestFontWeight(value.value);
+    if (next == _editorFontWeight) {
+      return true;
+    }
+
+    final previous = _editorFontWeight;
+    _editorFontWeight = next;
+    notifyListeners();
+
+    final saved = await AppPreferences.instance.setInt(
+      PrefKeys.settingsEditorFontWeight,
+      next.value,
+    );
+    if (!saved) {
+      _editorFontWeight = previous;
+      notifyListeners();
+    }
+    return saved;
+  }
+
+  /// 是否在编辑器左侧显示行号。
+  Future<bool> setEditorLineCountEnabled(bool value) async {
+    if (value == _editorLineCountEnabled) {
+      return true;
+    }
+
+    final previous = _editorLineCountEnabled;
+    _editorLineCountEnabled = value;
+    notifyListeners();
+
+    final saved = await AppPreferences.instance.setBool(
+      PrefKeys.settingsEditorLineCount,
+      value,
+    );
+    if (!saved) {
+      _editorLineCountEnabled = previous;
+      notifyListeners();
+    }
+    return saved;
+  }
+
   /// 恢复所有页面设置：语言跟随系统，其余清掉 `settings.*`。
   ///
   /// 不碰 `token`、版本缓存和布局比例：退出登录/清除缓存是各自独立的动作，
@@ -105,6 +184,8 @@ class AppSettings extends ChangeNotifier {
   Future<void> resetAll() async {
     _editorFontSize = defaultEditorFontSize;
     _editorLineHeight = defaultEditorLineHeight;
+    _editorFontWeight = defaultEditorFontWeight;
+    _editorLineCountEnabled = defaultEditorLineCountEnabled;
     notifyListeners();
 
     await LocaleController.instance.followSystem();
@@ -122,6 +203,8 @@ class AppSettings extends ChangeNotifier {
   void resetForTest() {
     _editorFontSize = defaultEditorFontSize;
     _editorLineHeight = defaultEditorLineHeight;
+    _editorFontWeight = defaultEditorFontWeight;
+    _editorLineCountEnabled = defaultEditorLineCountEnabled;
     notifyListeners();
   }
 
@@ -130,6 +213,17 @@ class AppSettings extends ChangeNotifier {
     var best = editorLineHeights.first;
     for (final candidate in editorLineHeights.skip(1)) {
       if ((candidate - value).abs() < (best - value).abs()) {
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
+  /// 取离 [value] 最近的一档字重；正好在中间时保留靠前的一档。
+  static FontWeight _nearestFontWeight(int value) {
+    var best = editorFontWeights.first;
+    for (final candidate in editorFontWeights.skip(1)) {
+      if ((candidate.value - value).abs() < (best.value - value).abs()) {
         best = candidate;
       }
     }

@@ -1,6 +1,5 @@
 {
   "@@locale": "en",
-
   "loginTitle": "Login Dashboard",
   "loginButton": "Login",
   "loginTextNormal": "Login to access dashboard",
@@ -8,7 +7,6 @@
   "loginTextEmpty": "Please enter your Administrator password",
   "loginTextSuccess": "Login successful, welcome back!",
   "loginTextfieldPlaceholder": "Enter Administrator password",
-
   "managerGo": "Go",
   "managerSearch": "Search",
   "managerHintDirectoryPath": "Enter directory path",
@@ -22,7 +20,6 @@
   "managerToolUndo": "Undo",
   "managerToolRedo": "Redo",
   "managerSplitHint": "Drag to resize, double-click to reset",
-
   "editorSave": "Save",
   "editorSaved": "Added to pending changes; click Upload to apply.",
   "editorClose": "Close",
@@ -34,12 +31,9 @@
   "editorUnsavedTitle": "Discard changes?",
   "editorUnsavedMessage": "Your changes are not saved and will be lost if you close now.",
   "editorDiscard": "Discard",
-
   "sidebarManager": "Manager",
   "sidebarDashboard": "Dashboard",
   "sidebarSettings": "Settings",
-  "dashboardPlaceholder": "Runtime status and statistics will appear here.",
-
   "settingsTitle": "Settings",
   "settingsSubtitle": "These preferences stay on this device and are not synced.",
   "settingsGeneralSection": "General",
@@ -62,6 +56,12 @@
   "settingsFontSizeIncrease": "Increase font size",
   "settingsEditorLineHeightTitle": "Line height",
   "settingsEditorLineHeightHint": "Vertical spacing between lines. Default is 1.4.",
+  "settingsEditorFontWeightTitle": "Font weight",
+  "settingsEditorFontWeightHint": "Weight of the editor text. Default is regular.",
+  "settingsEditorFontWeightRegular": "Regular",
+  "settingsEditorFontWeightBold": "Bold",
+  "settingsEditorLineCountTitle": "Line numbers",
+  "settingsEditorLineCountHint": "Show line numbers to the left of the editor.",
   "settingsEditorPreview": "Preview",
   "settingsLogoutTitle": "Sign out",
   "settingsLogoutHint": "Clears the local token; you will need the admin password again.",
@@ -71,10 +71,9 @@
   "settingsResetTitle": "Reset all settings",
   "settingsResetHint": "Restores language and editor defaults. Files are not affected.",
   "settingsResetConfirmTitle": "Reset all settings?",
-  "settingsResetConfirmMessage": "Language returns to follow system, and editor size and line height return to defaults. You stay signed in; files and pending changes are untouched.",
+  "settingsResetConfirmMessage": "Language returns to follow system, and editor size, line height, font weight and line numbers return to defaults. You stay signed in; files and pending changes are untouched.",
   "settingsResetConfirm": "Reset",
   "settingsResetDone": "Settings restored to defaults.",
-
   "settingsAdvancedSection": "Advanced",
   "settingsAdvancedLockedTitle": "Administrator password required",
   "settingsAdvancedLockedHint": "Click to unlock advanced operations",
@@ -176,17 +175,14 @@
       }
     }
   },
-
   "syncModeMust": "Must",
   "syncModeOptional": "Optional",
   "syncModeIgnore": "Ignore",
   "syncModeMustTip": "Client must sync this file",
   "syncModeOptionalTip": "Client won't sync this file automatically",
   "syncModeIgnoreTip": "Client won't sync this file",
-
   "dropOverlayTitle": "Drag and drop a file here",
-  "dropOverlayHint": "Upload any file type here. More than 100MB files are not supported.",
-
+  "dropOverlayHint": "Upload any file type. Large files are uploaded as raw binary streams.",
   "tileMenuOpen": "Open",
   "tileMenuGoUp": "Go to parent",
   "tileMenuSyncMode": "Sync mode",
@@ -213,7 +209,6 @@
       }
     }
   },
-
   "errorNetwork": "Could not connect '{serverUrl}', please check your internet connection or server status.",
   "@errorNetwork": {
     "placeholders": {
@@ -236,7 +231,6 @@
   "errorUnauthorized": "Unauthorized, please log in again.",
   "errorAlreadyAuthenticated": "This session is already authenticated.",
   "errorUnknown": "Network error, please try again later or contact the administrator.",
-
   "updateTitle": "Upload Update",
   "updateToBuffer": "Upload to Buffer",
   "updateToBufferTip": "After uploading to the buffer, clients will not sync immediately. Publishing the buffer creates a new version with those changes.",
@@ -244,7 +238,6 @@
   "updateToVersion": "Upload to Version",
   "updateToVersionTip": "Uploading creates a new version based on the current one; clients will sync the new version immediately.",
   "updateToVersionSuccess": "Created a new version. Clients will sync it immediately.",
-
   "bufferTitle": "Buffer",
   "bufferVersion": "Version {version}",
   "@bufferVersion": {
@@ -309,5 +302,398 @@
   "bufferOperationModify": "Modify",
   "bufferOperationDelete": "Delete",
   "bufferOperationRename": "Rename",
-  "bufferOperationChangeSyncMode": "Sync mode"
+  "bufferOperationChangeSyncMode": "Sync mode",
+  "dashboardSubtitle": "Server overview",
+  "dashboardAutoRefresh": "Auto refresh 60s",
+  "dashboardRefresh": "Refresh",
+  "dashboardServiceRunning": "Service running",
+  "dashboardServiceError": "Service unavailable",
+  "dashboardCopyAddress": "Copy address",
+  "dashboardAddressCopied": "Address copied",
+  "dashboardDriftTitle": "A newer version is not running",
+  "dashboardViewDiff": "View diff",
+  "dashboardCurrentVersion": "Running version",
+  "dashboardRunning": "Running",
+  "dashboardPending": "Unpublished changes",
+  "dashboardNoPending": "No unpublished changes",
+  "dashboardVersionCountLabel": "Versions",
+  "dashboardNoVersions": "No versions yet",
+  "dashboardStorage": "Storage",
+  "dashboardStorageUnknown": "Waiting for server stats",
+  "dashboardTimeline": "Version timeline",
+  "dashboardViewAll": "View all",
+  "dashboardTypeSync": "Sync",
+  "dashboardTypeWeb": "Web edit",
+  "dashboardTypeOther": "Version",
+  "dashboardDiffTitle": "Running vs latest",
+  "dashboardDiffCompare": "Compare in Manager",
+  "dashboardDiffAdd": "Added",
+  "dashboardDiffModify": "Modified",
+  "dashboardDiffDelete": "Deleted",
+  "dashboardDiffUnchanged": "Unchanged",
+  "dashboardDiffUpToDate": "The running version is the latest.",
+  "dashboardDiffUnavailable": "Diff is unavailable right now.",
+  "dashboardStatus": "Server status",
+  "dashboardNormal": "Healthy",
+  "dashboardStatusRuntime": "Status",
+  "dashboardStatusUptime": "Uptime",
+  "dashboardStatusAccess": "Access",
+  "dashboardStatusIndex": "Index",
+  "dashboardStatusPolicy": "Sync policy",
+  "dashboardStatusStarted": "Started",
+  "dashboardPendingAction": "Publish or discard in Manager",
+  "dashboardComposition": "Content",
+  "dashboardEmptyBody": "Run copyFrom in Advanced settings, then publish a version.",
+  "dashboardOpenManager": "Open Manager",
+  "dashboardLoadFailed": "Failed to load the dashboard",
+  "dashboardRetry": "Retry",
+  "dashboardJustNow": "just now",
+  "dashboardRootDir": "root",
+  "dashboardStatsUnavailable": "Statistics unavailable",
+  "dashboardLastUpdated": "Updated {time}",
+  "@dashboardLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDriftBody": "{version} has {files} more files than the running version; clients still sync the old content.",
+  "@dashboardDriftBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDriftBodyNoCount": "{version} is newer than the running version; clients still sync the old content.",
+  "@dashboardDriftBodyNoCount": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardFiles": "{count} files",
+  "@dashboardFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPendingCount": "{count} changes",
+  "@dashboardPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPendingDetail": "{versions} versions · {time}",
+  "@dashboardPendingDetail": {
+    "placeholders": {
+      "versions": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardVersionCount": "{count}",
+  "@dashboardVersionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardLatest": "Latest {time}",
+  "@dashboardLatest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardStorageDetail": "{saved}% deduplicated · {blobs} blobs",
+  "@dashboardStorageDetail": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "blobs": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardTimelineFooter": "{count} versions · earliest {earliest}",
+  "@dashboardTimelineFooter": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "earliest": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDescSyncedFrom": "Synced from {name}",
+  "@dashboardDescSyncedFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDescWebUpdate": "Web edit · {count} changes",
+  "@dashboardDescWebUpdate": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDescPublished": "Published {count} changes",
+  "@dashboardDescPublished": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDiffNote": "Latest version has {files} files; counts are relative to the running version.",
+  "@dashboardDiffNote": {
+    "placeholders": {
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardIndexDetail": "{versions} versions · {files} records",
+  "@dashboardIndexDetail": {
+    "placeholders": {
+      "versions": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPolicyDetail": "Default {mode} · {rules} rules",
+  "@dashboardPolicyDetail": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "rules": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardCompositionLargest": "Largest file {size}, {percent}% of the version",
+  "@dashboardCompositionLargest": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardCompositionModes": "All files use {mode} mode",
+  "@dashboardCompositionModes": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardOtherDirs": "Other {count}",
+  "@dashboardOtherDirs": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardMinutesAgo": "{minutes} min ago",
+  "@dashboardMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardHoursAgo": "{hours} hr ago",
+  "@dashboardHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDaysAgo": "{days} days ago",
+  "@dashboardDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeDays": "{days}d {hours}h",
+  "@dashboardUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeHours": "{hours}h {minutes}m",
+  "@dashboardUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeMinutes": "{minutes}m",
+  "@dashboardUptimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPort": "Port {port}",
+  "@dashboardPort": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardNoRunningVersion": "No running version",
+  "dashboardDownloads": "Downloads",
+  "dashboardDownloadsIdle": "Idle",
+  "dashboardNoActiveDownloads": "No active downloads",
+  "dashboardDownloadsToday": "Today",
+  "dashboardDownloadsWeek": "Last 7 days",
+  "dashboardDownloadsTotal": "All time",
+  "dashboardDownloadsEmpty": "No downloads yet",
+  "dashboardDownloading": "{count} downloading",
+  "@dashboardDownloading": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDownloadCount": "{count} downloads",
+  "@dashboardDownloadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardMoreActive": "+{count} more",
+  "@dashboardMoreActive": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardLastDownload": "Last download {time}",
+  "@dashboardLastDownload": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTitle": "First-time setup",
+  "setupSubtitle": "The server generated a default configuration. Finish the steps below to start syncing.",
+  "setupBootstrapTitle": "Set the admin password",
+  "setupBootstrapHint": "The server has no password yet. Set one with at least 8 characters; you will use it to sign in and to confirm advanced actions.",
+  "setupBootstrapAction": "Set and continue",
+  "setupUnlockTitle": "Enter the current admin password",
+  "setupUnlockHint": "Advanced settings require password verification; it stays valid for 10 minutes.",
+  "setupUnlockAction": "Verify",
+  "setupPasswordDefaultWarning": "This password was generated automatically on first start and has never been changed. It is stored in config.toml, so anyone who can read that file can sign in. Replace it with a password only you know.",
+  "setupPasswordNew": "New password (at least 8 characters)",
+  "setupPasswordConfirm": "Repeat the new password",
+  "setupPasswordMismatch": "The passwords do not match.",
+  "setupDirSection": "Minecraft directory",
+  "setupDirHint": "Point at the version folder, e.g. D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge",
+  "setupDirsSection": "Directories to sync",
+  "setupDirsHint": "Checked directories are added to the sync list: “Must” is required for the pack to work, “Optional” is up to you.",
+  "setupDirsRescan": "Scan again",
+  "setupDirsEmpty": "No candidate directories found.",
+  "setupDirsCovered": "Already synced",
+  "setupScanSection": "Create the first version",
+  "setupScanHint": "Scan the Minecraft directory, store its files on the server and make it the current version.",
+  "setupScanAction": "Start scanning",
+  "setupScanDone": "Created version {version} and set it as current.",
+  "@setupScanDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDoneSection": "Setup complete",
+  "setupDoneHint": "First-time setup is done. You can sync files in the manager and adjust sync options in settings.",
+  "setupStepCounter": "Step {index} of {total}",
+  "@setupStepCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "setupContinue": "Continue",
+  "setupSkip": "Later",
+  "setupFinish": "Open manager"
 }

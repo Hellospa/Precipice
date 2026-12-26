@@ -18,7 +18,7 @@ abstract final class SettingsStyle {
   static const Color dangerBorder = Color(0xFFF0CDD1);
 
   /// 设置页整块内容下面的低透明度圆角底板，让页面和背景图之间有一层过渡。
-  static const Color surface = Color.fromRGBO(255, 255, 255, 0.42);
+  static const Color surface = Color.fromRGBO(255, 255, 255, 0.82);
   static const Color surfaceBorder = Color.fromRGBO(255, 255, 255, 0.82);
 
   static const double cardRadius = 12;

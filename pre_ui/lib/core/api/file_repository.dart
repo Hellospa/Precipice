@@ -1,6 +1,9 @@
 import 'package:share/share.dart';
 
 import 'api_client.dart';
+import 'api_exception.dart';
+import 'job_waiter.dart';
+import '../models/buffer_summary.dart';
 import '../models/buffer_task.dart';
 import '../models/element_data.dart';
 import '../models/file_content.dart';
@@ -9,6 +12,39 @@ class FileRepository {
   FileRepository({ApiClient? client}) : _client = client ?? ApiClient();
 
   final ApiClient _client;
+
+  /// 上传前检查内容寻址 blob 是否已经存在；不存在时再走原始流 PUT。
+  Future<bool> blobExists(String hash, {required int size}) async {
+    final status = await _client.head(
+      '${WireEndpoint.blobs}/$hash?${WireKey.size}=$size',
+      authorize: true,
+    );
+    if (status == 200) {
+      return true;
+    }
+    if (status == 404) {
+      return false;
+    }
+    throw ApiException.http(status);
+  }
+
+  /// 用 `PUT /api/blobs/<sha256>` 上传原始字节。
+  ///
+  /// 这里不再把内容塞进 JSON；服务端边收边算哈希，落盘成功后返回同一哈希。
+  Future<void> uploadBlob(String hash, List<int> bytes) async {
+    final response = await _client.putBytes(
+      '${WireEndpoint.blobs}/$hash?${WireKey.size}=${bytes.length}',
+      bytes,
+      authorize: true,
+    );
+    final data = response.unwrapEnvelope();
+    if (data is Map) {
+      if (data[WireKey.blobHash] != hash ||
+          data[WireKey.size] != bytes.length) {
+        throw StateError('服务端确认的 blob 哈希或大小与上传内容不一致。');
+      }
+    }
+  }
 
   Future<List<ElementData>> list({
     required String path,
@@ -68,6 +104,20 @@ class FileRepository {
     response.unwrapEnvelope();
   }
 
+  /// 所有版本的缓冲区摘要，供仪表盘展示“哪些版本还有未发布改动”。
+  Future<List<BufferSummary>> listAllBuffers() async {
+    final response = await _client.post(WireEndpoint.buffer, {
+      WireKey.command: WireCommand.bufferList,
+    }, authorize: true);
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    final buffers = data[WireKey.buffers] as List<dynamic>? ?? const [];
+    return [
+      for (final entry in buffers)
+        BufferSummary.fromJson(entry as Map<String, dynamic>),
+    ];
+  }
+
   /// [version] 缓冲区里还没发布的改动；没有时返回空列表。
   Future<List<BufferTask>> listBuffer({String? version}) async {
     final response = await _client.post(WireEndpoint.buffer, {
@@ -95,8 +145,9 @@ class FileRepository {
 
   /// 把 [version] 的缓冲区发布到一个新版本。
   ///
-  /// 返回 `(applied: 应用的任务数, version: 新版本名)`；[version] 本身不会被修改。
-  /// 缓冲区为空时服务端不建新版本，`version` 原样返回。
+  /// 服务端返回 202 + job，这里轮询到终态后返回
+  /// `(applied: 应用的任务数, version: 新版本名)`；[version] 本身不会被修改。
+  /// 兼容旧服务端直接返回最终结果的形状，页面调用方无需区分。
   Future<({int applied, String version})> publishBuffer({
     String? version,
   }) async {
@@ -104,7 +155,11 @@ class FileRepository {
       WireKey.command: WireCommand.bufferPublish,
       if (version != null && version.isNotEmpty) WireKey.version: version,
     }, authorize: true);
-    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    var data = response.unwrapEnvelope() as Map<String, dynamic>;
+    final job = data[WireKey.job];
+    if (job is Map) {
+      data = await waitForJobResult(_client, Map<String, dynamic>.from(job));
+    }
     return (
       applied: data[WireKey.applied] as int? ?? 0,
       version: data[WireKey.version] as String? ?? '',

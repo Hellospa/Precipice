@@ -1,6 +1,5 @@
 {
   "@@locale": "zh",
-
   "loginTitle": "登录仪表盘",
   "loginButton": "登录",
   "loginTextNormal": "登录以访问仪表盘",
@@ -8,7 +7,6 @@
   "loginTextEmpty": "请输入管理员密码",
   "loginTextSuccess": "登录成功，欢迎回来！",
   "loginTextfieldPlaceholder": "请输入管理员密码",
-
   "managerGo": "前往",
   "managerSearch": "搜索",
   "managerHintDirectoryPath": "输入目录路径",
@@ -22,7 +20,6 @@
   "managerToolUndo": "撤销",
   "managerToolRedo": "重做",
   "managerSplitHint": "拖动调整左右宽度，双击恢复默认",
-
   "editorSave": "保存",
   "editorSaved": "已加入待上传列表，点「上传」后生效。",
   "editorClose": "关闭",
@@ -34,12 +31,9 @@
   "editorUnsavedTitle": "放弃修改？",
   "editorUnsavedMessage": "当前修改还没保存，关闭后会丢失。",
   "editorDiscard": "放弃修改",
-
   "sidebarManager": "管理器",
   "sidebarDashboard": "仪表盘",
   "sidebarSettings": "设置",
-  "dashboardPlaceholder": "运行状态和统计信息会展示在这里。",
-
   "settingsTitle": "设置",
   "settingsSubtitle": "这些偏好只保存在当前设备，不会同步到其他设备。",
   "settingsGeneralSection": "通用",
@@ -62,6 +56,12 @@
   "settingsFontSizeIncrease": "增大字号",
   "settingsEditorLineHeightTitle": "行高",
   "settingsEditorLineHeightHint": "代码行的垂直间距，默认 1.4。",
+  "settingsEditorFontWeightTitle": "字体粗细",
+  "settingsEditorFontWeightHint": "编辑器正文的字重，默认常规。",
+  "settingsEditorFontWeightRegular": "常规",
+  "settingsEditorFontWeightBold": "粗体",
+  "settingsEditorLineCountTitle": "行号",
+  "settingsEditorLineCountHint": "在编辑器左侧显示行号。",
   "settingsEditorPreview": "预览",
   "settingsLogoutTitle": "退出登录",
   "settingsLogoutHint": "清除本机登录令牌，需要重新输入管理员密码。",
@@ -71,10 +71,9 @@
   "settingsResetTitle": "重置所有设置",
   "settingsResetHint": "恢复语言和编辑器的默认值，不会影响文件。",
   "settingsResetConfirmTitle": "重置所有设置？",
-  "settingsResetConfirmMessage": "界面语言会恢复为跟随系统，编辑器字号和行高会恢复默认。不会退出登录，也不会影响文件或待上传的改动。",
+  "settingsResetConfirmMessage": "界面语言会恢复为跟随系统，编辑器的字号、行高、字体粗细和行号会恢复默认。不会退出登录，也不会影响文件或待上传的改动。",
   "settingsResetConfirm": "重置",
   "settingsResetDone": "已恢复默认设置。",
-
   "settingsAdvancedSection": "高级",
   "settingsAdvancedLockedTitle": "需要管理员密码",
   "settingsAdvancedLockedHint": "点击解锁高级操作",
@@ -176,17 +175,14 @@
       }
     }
   },
-
   "syncModeMust": "必须",
   "syncModeOptional": "可选",
   "syncModeIgnore": "忽略",
   "syncModeMustTip": "客户端必须同步此文件",
   "syncModeOptionalTip": "客户端不会自动同步此文件",
   "syncModeIgnoreTip": "客户端不会同步此文件",
-
   "dropOverlayTitle": "拖拽文件到此处",
-  "dropOverlayHint": "支持任意文件类型，超过 100MB 的文件暂不支持。",
-
+  "dropOverlayHint": "支持任意文件类型；大文件以原始二进制流上传。",
   "tileMenuOpen": "打开",
   "tileMenuGoUp": "返回上级",
   "tileMenuSyncMode": "同步模式",
@@ -199,7 +195,6 @@
   "tileMenuDeleteDirectory": "删除目录",
   "tileMenuDeleteFileHint": "确定删除「{name}」吗？删除只会加入待上传列表，点「上传」后才会生效。",
   "tileMenuDeleteDirectoryHint": "确定删除目录「{name}」吗？该目录下的所有文件都会一并删除。删除只会加入待上传列表，点「上传」后才会生效。",
-
   "errorNetwork": "无法连接“{serverUrl}”，请检查网络或服务器状态。",
   "errorTimeout": "连接“{serverUrl}”超时，请稍后重试。",
   "errorNotFound": "路径不存在，请检查路径。",
@@ -208,7 +203,6 @@
   "errorUnauthorized": "未授权，请重新登录。",
   "errorAlreadyAuthenticated": "当前会话已经登录。",
   "errorUnknown": "网络错误，请稍后重试或联系管理员。",
-
   "updateTitle": "上传更新",
   "updateToBuffer": "上传至缓冲区",
   "updateToBufferTip": "上传至缓冲区后，客户端不会立即同步文件；发布缓冲区会生成一个新版本，之后才会生效。",
@@ -216,7 +210,6 @@
   "updateToVersion": "上传至版本",
   "updateToVersionTip": "上传会基于当前版本生成一个新版本，客户端会立即同步新版本的文件。",
   "updateToVersionSuccess": "已生成新版本，客户端会立即同步。",
-
   "bufferTitle": "缓冲区",
   "bufferVersion": "版本 {version}",
   "@bufferVersion": {
@@ -281,5 +274,398 @@
   "bufferOperationModify": "修改",
   "bufferOperationDelete": "删除",
   "bufferOperationRename": "重命名",
-  "bufferOperationChangeSyncMode": "同步模式"
+  "bufferOperationChangeSyncMode": "同步模式",
+  "dashboardSubtitle": "服务器运行概览",
+  "dashboardAutoRefresh": "自动刷新 60s",
+  "dashboardRefresh": "刷新",
+  "dashboardServiceRunning": "服务运行中",
+  "dashboardServiceError": "服务连接异常",
+  "dashboardCopyAddress": "复制服务地址",
+  "dashboardAddressCopied": "服务地址已复制",
+  "dashboardDriftTitle": "有更新的版本未设为运行中",
+  "dashboardViewDiff": "查看差异",
+  "dashboardCurrentVersion": "当前运行版本",
+  "dashboardRunning": "运行中",
+  "dashboardPending": "待发布改动",
+  "dashboardNoPending": "没有未发布改动",
+  "dashboardVersionCountLabel": "版本总数",
+  "dashboardNoVersions": "还没有版本",
+  "dashboardStorage": "仓库体积",
+  "dashboardStorageUnknown": "等待服务端统计",
+  "dashboardTimeline": "版本时间线",
+  "dashboardViewAll": "查看全部",
+  "dashboardTypeSync": "同步",
+  "dashboardTypeWeb": "网页更新",
+  "dashboardTypeOther": "版本",
+  "dashboardDiffTitle": "运行版本 vs 最新版本",
+  "dashboardDiffCompare": "在 Manager 中对比",
+  "dashboardDiffAdd": "新增",
+  "dashboardDiffModify": "修改",
+  "dashboardDiffDelete": "删除",
+  "dashboardDiffUnchanged": "未变",
+  "dashboardDiffUpToDate": "当前运行版本已是最新。",
+  "dashboardDiffUnavailable": "暂时无法读取差异。",
+  "dashboardStatus": "服务端状态",
+  "dashboardNormal": "正常",
+  "dashboardStatusRuntime": "运行状态",
+  "dashboardStatusUptime": "已运行",
+  "dashboardStatusAccess": "访问方式",
+  "dashboardStatusIndex": "索引",
+  "dashboardStatusPolicy": "同步策略",
+  "dashboardStatusStarted": "启动时间",
+  "dashboardPendingAction": "在 Manager 中发布或丢弃",
+  "dashboardComposition": "内容构成",
+  "dashboardEmptyBody": "先在高级设置里执行 copyFrom，再发布一个版本。",
+  "dashboardOpenManager": "打开 Manager",
+  "dashboardLoadFailed": "仪表盘加载失败",
+  "dashboardRetry": "重试",
+  "dashboardJustNow": "刚刚",
+  "dashboardRootDir": "根目录",
+  "dashboardStatsUnavailable": "统计接口暂不可用",
+  "dashboardLastUpdated": "最后更新 {time}",
+  "@dashboardLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDriftBody": "{version} 比当前版本多 {files} 个文件，客户端仍会同步旧内容。",
+  "@dashboardDriftBody": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDriftBodyNoCount": "{version} 比当前版本更新，客户端仍会同步旧内容。",
+  "@dashboardDriftBodyNoCount": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardFiles": "{count} 个文件",
+  "@dashboardFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPendingCount": "{count} 处",
+  "@dashboardPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPendingDetail": "{versions} 个版本 · {time}",
+  "@dashboardPendingDetail": {
+    "placeholders": {
+      "versions": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardVersionCount": "{count} 个",
+  "@dashboardVersionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardLatest": "最新 {time}",
+  "@dashboardLatest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardStorageDetail": "去重节省 {saved}% · {blobs} 个 blob",
+  "@dashboardStorageDetail": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "blobs": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardTimelineFooter": "共 {count} 个版本 · 最早 {earliest}",
+  "@dashboardTimelineFooter": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "earliest": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDescSyncedFrom": "从 {name} 同步",
+  "@dashboardDescSyncedFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardDescWebUpdate": "网页编辑 · {count} 处改动",
+  "@dashboardDescWebUpdate": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDescPublished": "发布 {count} 处改动",
+  "@dashboardDescPublished": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDiffNote": "最新版本共 {files} 个文件，差异相对运行版本。",
+  "@dashboardDiffNote": {
+    "placeholders": {
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardIndexDetail": "{versions} 个版本 · {files} 条记录",
+  "@dashboardIndexDetail": {
+    "placeholders": {
+      "versions": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPolicyDetail": "默认 {mode} · {rules} 条规则",
+  "@dashboardPolicyDetail": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "rules": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardCompositionLargest": "最大文件 {size}，占版本体积 {percent}%",
+  "@dashboardCompositionLargest": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardCompositionModes": "全部为 {mode} 模式",
+  "@dashboardCompositionModes": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardOtherDirs": "其他 {count}",
+  "@dashboardOtherDirs": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardMinutesAgo": "{minutes} 分钟前",
+  "@dashboardMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardHoursAgo": "{hours} 小时前",
+  "@dashboardHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDaysAgo": "{days} 天前",
+  "@dashboardDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeDays": "{days} 天 {hours} 小时",
+  "@dashboardUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeHours": "{hours} 小时 {minutes} 分钟",
+  "@dashboardUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardUptimeMinutes": "{minutes} 分钟",
+  "@dashboardUptimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardPort": "端口 {port}",
+  "@dashboardPort": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "dashboardNoRunningVersion": "未设置运行版本",
+  "dashboardDownloads": "下载活动",
+  "dashboardDownloadsIdle": "当前空闲",
+  "dashboardNoActiveDownloads": "当前没有正在进行的下载",
+  "dashboardDownloadsToday": "今日",
+  "dashboardDownloadsWeek": "近 7 天",
+  "dashboardDownloadsTotal": "累计",
+  "dashboardDownloadsEmpty": "还没有下载记录",
+  "dashboardDownloading": "下载中 {count}",
+  "@dashboardDownloading": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardDownloadCount": "{count} 次",
+  "@dashboardDownloadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardMoreActive": "还有 {count} 个",
+  "@dashboardMoreActive": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "dashboardLastDownload": "最近下载 {time}",
+  "@dashboardLastDownload": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTitle": "首次配置",
+  "setupSubtitle": "服务端刚生成了一份默认配置。按下面几步配好，就可以开始同步了。",
+  "setupBootstrapTitle": "设置管理员密码",
+  "setupBootstrapHint": "服务端还没有设置密码。设一个至少 8 位的密码，之后用它登录和二次验证。",
+  "setupBootstrapAction": "设置并继续",
+  "setupUnlockTitle": "输入当前管理员密码",
+  "setupUnlockHint": "高级配置需要验证密码，验证后 10 分钟内有效。",
+  "setupUnlockAction": "验证",
+  "setupPasswordDefaultWarning": "当前密码是服务端首次启动时自动生成的，一直没有改过。默认密码就写在 config.toml 里，能读到这个文件的人都能登录，务必换成只有你知道的密码。",
+  "setupPasswordNew": "新密码（至少 8 位）",
+  "setupPasswordConfirm": "再输一次新密码",
+  "setupPasswordMismatch": "两次输入的密码不一致。",
+  "setupDirSection": "Minecraft 目录",
+  "setupDirHint": "选到 versions/<实例名> 这一层，例如 D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge",
+  "setupDirsSection": "要同步的目录",
+  "setupDirsHint": "打勾的目录会加入同步列表：「必须」是不同步就玩不了的目录，「可选」由你自己决定。",
+  "setupDirsRescan": "重新扫描",
+  "setupDirsEmpty": "没有扫描到可同步的目录。",
+  "setupDirsCovered": "已在同步",
+  "setupScanSection": "生成第一个版本",
+  "setupScanHint": "扫描 Minecraft 目录，把文件存进服务端，并把它设为当前版本。",
+  "setupScanAction": "开始扫描",
+  "setupScanDone": "已生成版本 {version}，并设为当前版本。",
+  "@setupScanDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "setupDoneSection": "配置完成",
+  "setupDoneHint": "首次配置已经完成，之后可以在管理器里同步文件，在设置里调整同步选项。",
+  "setupStepCounter": "第 {index} 步 / 共 {total} 步",
+  "@setupStepCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "setupContinue": "继续",
+  "setupSkip": "稍后再说",
+  "setupFinish": "进入管理器"
 }

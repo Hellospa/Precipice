@@ -6,6 +6,9 @@ import 'package:pre_server/server_logger.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
 
+/// 同步进度：当前阶段、已完成数量、总数（总数未知时为 0）。
+typedef SyncProgressCallback = void Function(String phase, int done, int total);
+
 /// 把 Minecraft 目录中 coveredDirs 覆盖的文件同步进 blob 存储，
 /// 并为 [version] 建立或更新快照索引。
 ///
@@ -24,8 +27,9 @@ Future<bool> copyFrom({
   Map<String, dynamic>? config,
   int? maxThreads,
   bool skipIfUnchanged = true,
+  SyncProgressCallback? onProgress,
 }) async {
-  final cfg = config ?? loadConfig();
+  final cfg = config ?? await loadConfig();
   final minecraftDir = cfg[WireConfig.minecraftDir] as String;
   final coveredDirs = (cfg[WireConfig.coveredDirs] as List).cast<String>();
   final threads = maxThreads ?? cfg[WireConfig.copyThreadCount] as int? ?? 4;
@@ -39,15 +43,21 @@ Future<bool> copyFrom({
   }
 
   final files = <(File, String)>[];
+  onProgress?.call('scan', 0, 0);
   await walkCoveredFiles(minecraftDir, coveredDirs, (file, relPath) async {
     files.add((file, relPath));
   });
 
   final snapshot = <String, String>{};
+  var completed = 0;
+  onProgress?.call('hash', 0, files.length);
   await forEachParallel(files, threads, ((File, String) entry) async {
     final (file, relPath) = entry;
-    final hash = store.storeFile(await file.readAsBytes());
+    // 流式读取/哈希/落盘，不再把每个文件整体读进内存。
+    final hash = await store.storeLocalFile(file);
     snapshot[relPath] = hash;
+    completed++;
+    onProgress?.call('hash', completed, files.length);
   });
 
   if (skipIfUnchanged) {
@@ -149,13 +159,16 @@ Future<void> copyTo({
   Map<String, dynamic>? config,
   bool deleteMissing = false,
   int? maxThreads,
+  SyncProgressCallback? onProgress,
 }) async {
-  final cfg = config ?? loadConfig();
+  final cfg = config ?? await loadConfig();
   final minecraftDir = cfg[WireConfig.minecraftDir] as String;
   final coveredDirs = (cfg[WireConfig.coveredDirs] as List).cast<String>();
   final threads = maxThreads ?? cfg[WireConfig.copyThreadCount] as int? ?? 4;
 
   final files = indexer.listFiles(version);
+  var completed = 0;
+  onProgress?.call('copy', 0, files.length);
   await forEachParallel(files.entries.toList(), threads, (entry) async {
     final blob = store.getFile(entry.value);
     if (blob == null) {
@@ -164,6 +177,8 @@ Future<void> copyTo({
     final dest = File(p.joinAll([minecraftDir, ...entry.key.split('/')]));
     dest.parent.createSync(recursive: true);
     await blob.copy(dest.path);
+    completed++;
+    onProgress?.call('copy', completed, files.length);
   });
 
   if (deleteMissing) {

@@ -111,9 +111,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sidebarSettings => '设置';
 
   @override
-  String get dashboardPlaceholder => '运行状态和统计信息会展示在这里。';
-
-  @override
   String get settingsTitle => '设置';
 
   @override
@@ -161,6 +158,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEditorLineHeightHint => '代码行的垂直间距，默认 1.4。';
 
   @override
+  String get settingsEditorFontWeightTitle => '字体粗细';
+
+  @override
+  String get settingsEditorFontWeightHint => '编辑器正文的字重，默认常规。';
+
+  @override
+  String get settingsEditorFontWeightRegular => '常规';
+
+  @override
+  String get settingsEditorFontWeightBold => '粗体';
+
+  @override
+  String get settingsEditorLineCountTitle => '行号';
+
+  @override
+  String get settingsEditorLineCountHint => '在编辑器左侧显示行号。';
+
+  @override
   String get settingsEditorPreview => '预览';
 
   @override
@@ -190,7 +205,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsResetConfirmMessage =>
-      '界面语言会恢复为跟随系统，编辑器字号和行高会恢复默认。不会退出登录，也不会影响文件或待上传的改动。';
+      '界面语言会恢复为跟随系统，编辑器的字号、行高、字体粗细和行号会恢复默认。不会退出登录，也不会影响文件或待上传的改动。';
 
   @override
   String get settingsResetConfirm => '重置';
@@ -402,7 +417,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropOverlayTitle => '拖拽文件到此处';
 
   @override
-  String get dropOverlayHint => '支持任意文件类型，超过 100MB 的文件暂不支持。';
+  String get dropOverlayHint => '支持任意文件类型；大文件以原始二进制流上传。';
 
   @override
   String get tileMenuOpen => '打开';
@@ -555,4 +570,511 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bufferOperationChangeSyncMode => '同步模式';
+
+  @override
+  String get dashboardSubtitle => '服务器运行概览';
+
+  @override
+  String get dashboardAutoRefresh => '自动刷新 60s';
+
+  @override
+  String get dashboardRefresh => '刷新';
+
+  @override
+  String get dashboardServiceRunning => '服务运行中';
+
+  @override
+  String get dashboardServiceError => '服务连接异常';
+
+  @override
+  String get dashboardCopyAddress => '复制服务地址';
+
+  @override
+  String get dashboardAddressCopied => '服务地址已复制';
+
+  @override
+  String get dashboardDriftTitle => '有更新的版本未设为运行中';
+
+  @override
+  String get dashboardViewDiff => '查看差异';
+
+  @override
+  String get dashboardCurrentVersion => '当前运行版本';
+
+  @override
+  String get dashboardRunning => '运行中';
+
+  @override
+  String get dashboardPending => '待发布改动';
+
+  @override
+  String get dashboardNoPending => '没有未发布改动';
+
+  @override
+  String get dashboardVersionCountLabel => '版本总数';
+
+  @override
+  String get dashboardNoVersions => '还没有版本';
+
+  @override
+  String get dashboardStorage => '仓库体积';
+
+  @override
+  String get dashboardStorageUnknown => '等待服务端统计';
+
+  @override
+  String get dashboardTimeline => '版本时间线';
+
+  @override
+  String get dashboardViewAll => '查看全部';
+
+  @override
+  String get dashboardTypeSync => '同步';
+
+  @override
+  String get dashboardTypeWeb => '网页更新';
+
+  @override
+  String get dashboardTypeOther => '版本';
+
+  @override
+  String get dashboardDiffTitle => '运行版本 vs 最新版本';
+
+  @override
+  String get dashboardDiffCompare => '在 Manager 中对比';
+
+  @override
+  String get dashboardDiffAdd => '新增';
+
+  @override
+  String get dashboardDiffModify => '修改';
+
+  @override
+  String get dashboardDiffDelete => '删除';
+
+  @override
+  String get dashboardDiffUnchanged => '未变';
+
+  @override
+  String get dashboardDiffUpToDate => '当前运行版本已是最新。';
+
+  @override
+  String get dashboardDiffUnavailable => '暂时无法读取差异。';
+
+  @override
+  String get dashboardStatus => '服务端状态';
+
+  @override
+  String get dashboardNormal => '正常';
+
+  @override
+  String get dashboardStatusRuntime => '运行状态';
+
+  @override
+  String get dashboardStatusUptime => '已运行';
+
+  @override
+  String get dashboardStatusAccess => '访问方式';
+
+  @override
+  String get dashboardStatusIndex => '索引';
+
+  @override
+  String get dashboardStatusPolicy => '同步策略';
+
+  @override
+  String get dashboardStatusStarted => '启动时间';
+
+  @override
+  String get dashboardPendingAction => '在 Manager 中发布或丢弃';
+
+  @override
+  String get dashboardComposition => '内容构成';
+
+  @override
+  String get dashboardEmptyBody => '先在高级设置里执行 copyFrom，再发布一个版本。';
+
+  @override
+  String get dashboardOpenManager => '打开 Manager';
+
+  @override
+  String get dashboardLoadFailed => '仪表盘加载失败';
+
+  @override
+  String get dashboardRetry => '重试';
+
+  @override
+  String get dashboardJustNow => '刚刚';
+
+  @override
+  String get dashboardRootDir => '根目录';
+
+  @override
+  String get dashboardStatsUnavailable => '统计接口暂不可用';
+
+  @override
+  String dashboardLastUpdated(String time) {
+    return '最后更新 $time';
+  }
+
+  @override
+  String dashboardDriftBody(String version, int files) {
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return '$version 比当前版本多 $filesString 个文件，客户端仍会同步旧内容。';
+  }
+
+  @override
+  String dashboardDriftBodyNoCount(String version) {
+    return '$version 比当前版本更新，客户端仍会同步旧内容。';
+  }
+
+  @override
+  String dashboardFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString 个文件';
+  }
+
+  @override
+  String dashboardPendingCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString 处';
+  }
+
+  @override
+  String dashboardPendingDetail(int versions, String time) {
+    final intl.NumberFormat versionsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String versionsString = versionsNumberFormat.format(versions);
+
+    return '$versionsString 个版本 · $time';
+  }
+
+  @override
+  String dashboardVersionCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString 个';
+  }
+
+  @override
+  String dashboardLatest(String time) {
+    return '最新 $time';
+  }
+
+  @override
+  String dashboardStorageDetail(String saved, int blobs) {
+    final intl.NumberFormat blobsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String blobsString = blobsNumberFormat.format(blobs);
+
+    return '去重节省 $saved% · $blobsString 个 blob';
+  }
+
+  @override
+  String dashboardTimelineFooter(int count, String earliest) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '共 $countString 个版本 · 最早 $earliest';
+  }
+
+  @override
+  String dashboardDescSyncedFrom(String name) {
+    return '从 $name 同步';
+  }
+
+  @override
+  String dashboardDescWebUpdate(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '网页编辑 · $countString 处改动';
+  }
+
+  @override
+  String dashboardDescPublished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '发布 $countString 处改动';
+  }
+
+  @override
+  String dashboardDiffNote(int files) {
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return '最新版本共 $filesString 个文件，差异相对运行版本。';
+  }
+
+  @override
+  String dashboardIndexDetail(int versions, int files) {
+    final intl.NumberFormat versionsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String versionsString = versionsNumberFormat.format(versions);
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    return '$versionsString 个版本 · $filesString 条记录';
+  }
+
+  @override
+  String dashboardPolicyDetail(String mode, int rules) {
+    final intl.NumberFormat rulesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String rulesString = rulesNumberFormat.format(rules);
+
+    return '默认 $mode · $rulesString 条规则';
+  }
+
+  @override
+  String dashboardCompositionLargest(String size, String percent) {
+    return '最大文件 $size，占版本体积 $percent%';
+  }
+
+  @override
+  String dashboardCompositionModes(String mode) {
+    return '全部为 $mode 模式';
+  }
+
+  @override
+  String dashboardOtherDirs(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '其他 $countString';
+  }
+
+  @override
+  String dashboardMinutesAgo(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '$minutesString 分钟前';
+  }
+
+  @override
+  String dashboardHoursAgo(int hours) {
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+
+    return '$hoursString 小时前';
+  }
+
+  @override
+  String dashboardDaysAgo(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return '$daysString 天前';
+  }
+
+  @override
+  String dashboardUptimeDays(int days, int hours) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+
+    return '$daysString 天 $hoursString 小时';
+  }
+
+  @override
+  String dashboardUptimeHours(int hours, int minutes) {
+    final intl.NumberFormat hoursNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String hoursString = hoursNumberFormat.format(hours);
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '$hoursString 小时 $minutesString 分钟';
+  }
+
+  @override
+  String dashboardUptimeMinutes(int minutes) {
+    final intl.NumberFormat minutesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String minutesString = minutesNumberFormat.format(minutes);
+
+    return '$minutesString 分钟';
+  }
+
+  @override
+  String dashboardPort(String port) {
+    return '端口 $port';
+  }
+
+  @override
+  String get dashboardNoRunningVersion => '未设置运行版本';
+
+  @override
+  String get dashboardDownloads => '下载活动';
+
+  @override
+  String get dashboardDownloadsIdle => '当前空闲';
+
+  @override
+  String get dashboardNoActiveDownloads => '当前没有正在进行的下载';
+
+  @override
+  String get dashboardDownloadsToday => '今日';
+
+  @override
+  String get dashboardDownloadsWeek => '近 7 天';
+
+  @override
+  String get dashboardDownloadsTotal => '累计';
+
+  @override
+  String get dashboardDownloadsEmpty => '还没有下载记录';
+
+  @override
+  String dashboardDownloading(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '下载中 $countString';
+  }
+
+  @override
+  String dashboardDownloadCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString 次';
+  }
+
+  @override
+  String dashboardMoreActive(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '还有 $countString 个';
+  }
+
+  @override
+  String dashboardLastDownload(String time) {
+    return '最近下载 $time';
+  }
+
+  @override
+  String get setupTitle => '首次配置';
+
+  @override
+  String get setupSubtitle => '服务端刚生成了一份默认配置。按下面几步配好，就可以开始同步了。';
+
+  @override
+  String get setupBootstrapTitle => '设置管理员密码';
+
+  @override
+  String get setupBootstrapHint => '服务端还没有设置密码。设一个至少 8 位的密码，之后用它登录和二次验证。';
+
+  @override
+  String get setupBootstrapAction => '设置并继续';
+
+  @override
+  String get setupUnlockTitle => '输入当前管理员密码';
+
+  @override
+  String get setupUnlockHint => '高级配置需要验证密码，验证后 10 分钟内有效。';
+
+  @override
+  String get setupUnlockAction => '验证';
+
+  @override
+  String get setupPasswordDefaultWarning =>
+      '当前密码是服务端首次启动时自动生成的，一直没有改过。默认密码就写在 config.toml 里，能读到这个文件的人都能登录，务必换成只有你知道的密码。';
+
+  @override
+  String get setupPasswordNew => '新密码（至少 8 位）';
+
+  @override
+  String get setupPasswordConfirm => '再输一次新密码';
+
+  @override
+  String get setupPasswordMismatch => '两次输入的密码不一致。';
+
+  @override
+  String get setupDirSection => 'Minecraft 目录';
+
+  @override
+  String get setupDirHint =>
+      '选到 versions/<实例名> 这一层，例如 D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge';
+
+  @override
+  String get setupDirsSection => '要同步的目录';
+
+  @override
+  String get setupDirsHint => '打勾的目录会加入同步列表：「必须」是不同步就玩不了的目录，「可选」由你自己决定。';
+
+  @override
+  String get setupDirsRescan => '重新扫描';
+
+  @override
+  String get setupDirsEmpty => '没有扫描到可同步的目录。';
+
+  @override
+  String get setupDirsCovered => '已在同步';
+
+  @override
+  String get setupScanSection => '生成第一个版本';
+
+  @override
+  String get setupScanHint => '扫描 Minecraft 目录，把文件存进服务端，并把它设为当前版本。';
+
+  @override
+  String get setupScanAction => '开始扫描';
+
+  @override
+  String setupScanDone(String version) {
+    return '已生成版本 $version，并设为当前版本。';
+  }
+
+  @override
+  String get setupDoneSection => '配置完成';
+
+  @override
+  String get setupDoneHint => '首次配置已经完成，之后可以在管理器里同步文件，在设置里调整同步选项。';
+
+  @override
+  String setupStepCounter(int index, int total) {
+    return '第 $index 步 / 共 $total 步';
+  }
+
+  @override
+  String get setupContinue => '继续';
+
+  @override
+  String get setupSkip => '稍后再说';
+
+  @override
+  String get setupFinish => '进入管理器';
 }

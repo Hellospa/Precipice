@@ -344,6 +344,7 @@ class _BufferDialogState extends State<BufferDialog> {
   ) {
     switch (task.operation) {
       case 'add':
+      case 'addByHash':
         return (
           icon: Icons.add_circle_outline_rounded,
           color: _addColor,
@@ -351,6 +352,7 @@ class _BufferDialogState extends State<BufferDialog> {
           detail: null,
         );
       case 'modify':
+      case 'modifyByHash':
         return (
           icon: Icons.edit_outlined,
           color: _modifyColor,

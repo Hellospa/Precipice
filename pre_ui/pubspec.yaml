@@ -36,6 +36,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  crypto: ^3.0.7
   intl: 0.20.2
   http: ^1.6.0
   shared_preferences: ^2.0.11
@@ -109,6 +110,11 @@ flutter:
     - family: FiraCode-Regular
       fonts:
         - asset: assets/font/FiraCode-Regular.ttf
+    # HarmonyOS Sans / FiraCode 都不含中文字形；Web（CanvasKit）没有系统字体回退，
+    # 中文会变成空白。这里带一份 Noto Sans SC 子集作兜底（GB2312 + 常用标点）。
+    - family: NotoSansSC
+      fonts:
+        - asset: assets/font/NotoSansSC-Regular.ttf
 
   #
   # For details regarding fonts from package dependencies,

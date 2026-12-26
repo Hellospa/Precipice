@@ -6,9 +6,13 @@ import 'package:pre_ui/core/api/api_exception.dart';
 import 'package:pre_ui/core/api/file_repository.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
 import 'package:pre_ui/core/models/file_content.dart';
+import 'package:pre_ui/core/settings/app_settings.dart';
+import 'package:pre_ui/core/storage/app_preferences.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/manager/text_editor_panel.dart';
+import 'package:pre_ui/utils/editor_line_number_gutter.dart';
 import 'package:share/share.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeFileRepository extends FileRepository {
   _FakeFileRepository({this.file = const FileContent(), this.error});
@@ -63,6 +67,12 @@ Future<FileBrowserController> _pumpEditor(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AppPreferences.instance.debugResetForTest();
+    AppSettings.instance.resetForTest();
+  });
+
   testWidgets('文本文件显示编辑器，标题是文件名', (tester) async {
     final repository = _FakeFileRepository(
       file: const FileContent(content: 'a = 1\n', size: 6),
@@ -75,6 +85,29 @@ void main() {
     expect(repository.readPath, 'config/a.toml');
     expect(repository.readVersion, 'v1');
     expect(controller.fileTasks.getHistory(), isEmpty);
+  });
+
+  testWidgets('字重和行号设置会应用到编辑器', (tester) async {
+    await AppSettings.instance.setEditorFontWeight(FontWeight.w700);
+    await AppSettings.instance.setEditorLineCountEnabled(true);
+
+    await _pumpEditor(
+      tester,
+      _FakeFileRepository(file: const FileContent(content: 'a = 1\nb = 2\n')),
+    );
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.style!.fontWeight, FontWeight.w700);
+    expect(find.byType(EditorLineNumberGutter), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'x\ny');
+    await tester.pump();
+    expect(find.byType(EditorLineNumberGutter), findsOneWidget);
+
+    // 设置立即生效：关掉后行号 gutter 消失。
+    await AppSettings.instance.setEditorLineCountEnabled(false);
+    await tester.pump();
+    expect(find.byType(EditorLineNumberGutter), findsNothing);
   });
 
   testWidgets('保存把修改加入待上传队列', (tester) async {

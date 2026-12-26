@@ -8,6 +8,7 @@ import 'package:pre_ui/core/settings/app_settings.dart';
 import 'package:pre_ui/core/utils/virtual_path.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/manager/manager_side_panel.dart';
+import 'package:pre_ui/utils/editor_line_number_gutter.dart';
 import 'package:pre_ui/utils/editor_typography.dart';
 import 'package:pre_ui/utils/message_service.dart';
 import 'package:pre_ui/utils/pcolors.dart';
@@ -46,10 +47,16 @@ class TextEditorPanel extends StatefulWidget {
 class _TextEditorPanelState extends State<TextEditorPanel> {
   final TextEditingController _text = TextEditingController();
 
+  /// 编辑器的滚动位置；行号 gutter 要和正文一起滚动。
+  final ScrollController _editorScroll = ScrollController();
+
   _EditorStatus _status = _EditorStatus.loading;
 
   /// 上一次加载 / 保存时的内容，用来判断有没有未保存的修改。
   String _loadedText = '';
+
+  /// 上一次 listener 看到的文本，用来区分“改了内容”和“只移动了光标”。
+  String _lastText = '';
   bool _dirty = false;
 
   @override
@@ -64,13 +71,21 @@ class _TextEditorPanelState extends State<TextEditorPanel> {
     _text
       ..removeListener(_onTextChanged)
       ..dispose();
+    _editorScroll.dispose();
     super.dispose();
   }
 
   void _onTextChanged() {
-    final dirty =
-        _status == _EditorStatus.editable && _text.text != _loadedText;
-    if (dirty != _dirty) {
+    final text = _text.text;
+    final textChanged = text != _lastText;
+    _lastText = text;
+
+    final editable = _status == _EditorStatus.editable;
+    final dirty = editable && text != _loadedText;
+    // 行号 gutter 只关心内容变化：只移动光标时不必重排整份文本。
+    final needsGutter =
+        textChanged && editable && AppSettings.instance.editorLineCountEnabled;
+    if (dirty != _dirty || needsGutter) {
       setState(() {
         _dirty = dirty;
       });
@@ -226,25 +241,75 @@ class _TextEditorPanelState extends State<TextEditorPanel> {
   }
 
   Widget _buildEditor() {
+    final enabled = AppSettings.instance.editorLineCountEnabled;
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.all(8),
-      child: TextField(
-        controller: _text,
-        expands: true,
-        maxLines: null,
-        minLines: null,
-        keyboardType: TextInputType.multiline,
-        textAlignVertical: TextAlignVertical.top,
-        style: editorTextStyle(),
-        decoration: const InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: EdgeInsets.zero,
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          Widget gutter = const SizedBox.shrink();
+          Widget gap = const SizedBox.shrink();
+          if (enabled) {
+            final textScaler = MediaQuery.textScalerOf(context);
+            final textDirection = Directionality.of(context);
+            final numberStyle = editorLineNumberStyle();
+            final gutterWidth = computeLineNumberGutterWidth(
+              lineCount: _totalLines,
+              numberStyle: numberStyle,
+              textScaler: textScaler,
+            );
+            const gapWidth = 8.0;
+            final textWidth = (constraints.maxWidth - gutterWidth - gapWidth)
+                .clamp(0.0, double.infinity)
+                .toDouble();
+            gutter = SizedBox(
+              width: gutterWidth,
+              child: EditorLineNumberGutter(
+                text: _text.text,
+                textStyle: editorTextStyle(),
+                numberStyle: numberStyle,
+                textWidth: textWidth,
+                width: gutterWidth,
+                scrollController: _editorScroll,
+                textDirection: textDirection,
+                textScaler: textScaler,
+              ),
+            );
+            gap = const SizedBox(width: gapWidth);
+          }
+          // 行号开关切换时保持 TextField 在 Row 里的位置，焦点和滚动位置不变。
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              gutter,
+              gap,
+              Expanded(child: _editorField()),
+            ],
+          );
+        },
       ),
     );
   }
+
+  Widget _editorField() {
+    return TextField(
+      controller: _text,
+      scrollController: _editorScroll,
+      expands: true,
+      maxLines: null,
+      minLines: null,
+      keyboardType: TextInputType.multiline,
+      textAlignVertical: TextAlignVertical.top,
+      style: editorTextStyle(),
+      decoration: const InputDecoration(
+        border: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+      ),
+    );
+  }
+
+  int get _totalLines => '\n'.allMatches(_text.text).length + 1;
 
   Widget _message({
     required IconData icon,

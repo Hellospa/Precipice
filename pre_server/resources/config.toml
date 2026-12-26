@@ -1,16 +1,21 @@
-password = "MarxBlender2026" # The password for the admin user. [Don't share this password with anyone.]
-minecraftDir = "D:\\Pcl\\.minecraft\\versions\\1.20.1-Forge_47.4.20" # The path to the server's minecraft directory.
+password = "114514Aaa" # 管理密码：UI 登录和高级操作二次验证都用它。
+passwordChanged = true # 服务端维护：密码设过没有。false 表示还不能登录。
+minecraftDir = "D:\\Pcl\\.minecraft\\versions\\cf7.2" # Minecraft 服务端目录（绝对路径或相对工作目录）；留空表示还没配好。
 coveredDirs = [
+    "config",
+    "defaultconfigs",
+    "kubejs",
     "mods",
-] # These directories will be synced to Preicpre.
-copyThreadCount = 4 # The number of threads used for copying files. [Don't set this to a value higher than the number of CPU cores on your machine.]
-downloadCode = "tUAkDTg0FSK0IAvVDZkgDc5ZK2DOcTpHM-rzOW7usRw" # The code used to download files inside the server; sent as `Authorization: Bearer <code>`. [ Change this code to a secure code. ]
-maxDownloadPackCount = 50
+    "tacz",
+] # 要同步到 Precipice 的子目录，例如 ["mods", "config"]。
+copyThreadCount = 4 # 复制文件用的线程数，不要超过机器的 CPU 核心数。
+downloadCode = "a95b5bdec9e04cdcf70bba5aadb506c4" # 客户端下载用的下载码，放在请求头 Authorization: Bearer <code> 里。
+maxDownloadPackCount = 50 # 单次 /download 请求最多打包多少个文件。
 
 # HTTPS：默认关闭（走 HTTP）。要启用就取消下面四行的注释并填好证书路径，
 # 重启服务端后同一个端口改说 HTTPS；客户端也要换成 https://。
 # [https]
 # enabled = true
-# certFile = "resources/certs/server.crt" # PEM 证书链：服务器证书在前，中间证书跟上
-# keyFile = "resources/certs/server.key" # PEM 私钥（PKCS#8，未加密）
-# keyPassword = "" # 私钥加密时才填
+# certFile = "resources/certs/server.crt"
+# keyFile = "resources/certs/server.key"
+# keyPassword = ""

@@ -1,6 +1,8 @@
 import 'package:share/share.dart';
 
 import 'api_client.dart';
+import 'job_waiter.dart';
+import '../models/diff_counts.dart';
 
 class VersionRepository {
   VersionRepository({ApiClient? client}) : _client = client ?? ApiClient();
@@ -29,6 +31,40 @@ class VersionRepository {
 
     final data = response.unwrapEnvelope() as Map<String, dynamic>;
     return data[WireKey.currentVersion] as String? ?? version;
+  }
+
+  /// 把 [version] 恢复到服务器 Minecraft 目录（后台任务，完成后返回版本名）。
+  Future<String> pushToMcServer(String version) async {
+    final response = await _client.post(WireEndpoint.version, {
+      WireKey.command: WireCommand.versionPushToMcServer,
+      WireKey.version: version,
+    }, authorize: true);
+    var data = response.unwrapEnvelope() as Map<String, dynamic>;
+    final job = data[WireKey.job];
+    if (job is Map) {
+      data = await waitForJobResult(_client, Map<String, dynamic>.from(job));
+    }
+    return data[WireKey.version] as String? ?? version;
+  }
+
+  /// [baseVersion] 到 [version] 的变更计数。
+  ///
+  /// 服务端同时会返回 `operations`，仪表盘只取 `counts`；版本很大时这次调用
+  /// 仍然会构造完整操作列表，所以只在页面加载时算一次，不要拿它轮询。
+  Future<DiffCounts> diff({
+    required String version,
+    required String baseVersion,
+  }) async {
+    final response = await _client.post(WireEndpoint.version, {
+      WireKey.command: WireCommand.versionDiff,
+      WireKey.version: version,
+      WireKey.baseVersion: baseVersion,
+    }, authorize: true);
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    return DiffCounts.fromJson(
+      data[WireKey.counts] as Map<String, dynamic>? ?? const {},
+    );
   }
 
   /// 删除 [version] 以及版本树上从它派生出来的所有版本。

@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
-import 'package:compute/compute.dart';
 import 'package:dart_frog/dart_frog.dart';
-import 'package:path/path.dart' as path;
+import 'package:pre_server/download_monitor.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/server_logger.dart';
 import 'package:pre_server/version_indexer.dart';
+import 'package:pre_server/zip_stream.dart';
 import 'package:share/share.dart';
 
 Future<Response> onRequest(RequestContext context) =>
@@ -95,86 +94,60 @@ Future<Response> _handle(RequestContext context) async {
     entries.add((entry.key, blobFile.path));
   }
 
-  // 打包放到临时文件里做：整个 zip 不留在内存，也不阻塞事件循环。
-  final tempDir = Directory.systemTemp.createTempSync('preicpre-download-');
-  final zipPath = path.join(tempDir.path, 'download.zip');
+  // 不落临时 zip、不等整包压完：请求一通过校验就返回响应，body 每从 blob 读到
+  // 一块就立刻发出去。这里用 stored zip（jar 本身多为已压缩内容），总长度与
+  // Content-Length 由 zipStreamLength 用文件名/文件大小预先算出。
+  final zipEntries = <ZipStreamEntry>[
+    for (final (name, blobPath) in entries)
+      ZipStreamEntry(name: name, file: File(blobPath)),
+  ];
+  final int totalBytes;
   try {
-    await compute(
-      _encodeZip,
-      _ZipJob(zipPath: zipPath, entries: entries),
-      debugLabel: 'download-zip',
-    );
-  } catch (error, stackTrace) {
-    _deleteQuietly(tempDir);
-    serverLogger.insideLog(
-      'failed to build download archive',
-      error: error,
-      stackTrace: stackTrace,
-    );
+    totalBytes = zipStreamLength(zipEntries);
+  } on ZipStreamLimitException catch (error) {
     throw WireException(
-      HttpStatus.internalServerError,
-      WireError.internalError,
-      'Failed to build archive',
-    );
-  }
-
-  final zipFile = File(zipPath);
-  if (!zipFile.existsSync()) {
-    _deleteQuietly(tempDir);
-    throw WireException(
-      HttpStatus.internalServerError,
-      WireError.internalError,
-      'Failed to build archive',
+      HttpStatus.badRequest,
+      WireError.invalidArgument,
+      error.message,
     );
   }
 
   final fileName = _zipFileName(version, requestedPaths);
+  final monitor = serverContext.data['downloads'] as DownloadMonitor?;
+  final active = monitor?.start(
+    version: version,
+    paths: selected.length,
+    totalBytes: totalBytes,
+  );
   return Response.stream(
-    body: _streamThenCleanup(zipFile, tempDir),
+    body: _streamWithMonitor(
+      streamStoredZip(zipEntries),
+      monitor,
+      active?.id,
+    ),
     headers: {
       'Content-Type': 'application/zip',
-      'Content-Length': '${zipFile.lengthSync()}',
+      'Content-Length': '$totalBytes',
       'Content-Disposition': _contentDisposition(fileName),
     },
   );
 }
 
-/// 打包任务：把 [entries]（条目名 -> blob 文件路径）压缩成 [zipPath]。
-class _ZipJob {
-  const _ZipJob({required this.zipPath, required this.entries});
-
-  final String zipPath;
-  final List<(String, String)> entries;
-}
-
-/// 在独立 isolate 里执行的实际压缩（顶层函数才能被 `compute` 发送过去）。
-///
-/// blob 之间内容寻址、互不重复，所以不需要去重：同一路径只会在
-/// [_ZipJob.entries] 里出现一次。
-Future<void> _encodeZip(_ZipJob job) async {
-  final encoder = ZipFileEncoder()..create(job.zipPath);
+/// 边发边累计流量；正常结束记完成，客户端断开/读 blob 出错只记已发流量。
+Stream<List<int>> _streamWithMonitor(
+  Stream<List<int>> source,
+  DownloadMonitor? monitor,
+  int? downloadId,
+) async* {
+  var completed = false;
   try {
-    for (final (name, blobPath) in job.entries) {
-      await encoder.addFile(File(blobPath), name);
+    await for (final chunk in source) {
+      monitor?.addBytes(downloadId, chunk.length);
+      yield chunk;
     }
-    await encoder.close();
-  } catch (_) {
-    // 失败时尽力关掉输出流，让调用方可以安全删除临时文件。
-    try {
-      await encoder.close();
-    } catch (_) {
-      // 忽略关闭时的二次异常。
-    }
-    rethrow;
-  }
-}
-
-/// 把临时 zip 流给客户端，结束后删掉临时目录。
-Stream<List<int>> _streamThenCleanup(File zipFile, Directory tempDir) async* {
-  try {
-    yield* zipFile.openRead();
+    completed = true;
   } finally {
-    _deleteQuietly(tempDir);
+    monitor?.finish(downloadId, completed: completed);
   }
 }
 
@@ -194,14 +167,4 @@ String _contentDisposition(String fileName) {
   final ascii = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '-');
   final encoded = Uri.encodeComponent(fileName);
   return 'attachment; filename="$ascii"; filename*=UTF-8\'\'$encoded';
-}
-
-void _deleteQuietly(Directory dir) {
-  try {
-    if (dir.existsSync()) {
-      dir.deleteSync(recursive: true);
-    }
-  } catch (_) {
-    // 临时目录清理失败不影响下载结果。
-  }
 }

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pre_ui/core/api/file_repository.dart';
 import 'package:pre_ui/core/controllers/file_browser_controller.dart';
@@ -14,6 +16,21 @@ class _FakeRepository extends FileRepository {
   List<ElementData> listing;
   List<FileTask> uploaded = [];
   List<FileTask> buffered = [];
+  final Set<String> existingHashes = {};
+  final Map<String, List<int>> uploadedBlobs = {};
+  final List<(String, int)> blobChecks = [];
+
+  @override
+  Future<bool> blobExists(String hash, {required int size}) async {
+    blobChecks.add((hash, size));
+    return existingHashes.contains(hash);
+  }
+
+  @override
+  Future<void> uploadBlob(String hash, List<int> bytes) async {
+    uploadedBlobs[hash] = List<int>.of(bytes);
+    existingHashes.add(hash);
+  }
 
   @override
   Future<List<ElementData>> list({
@@ -201,5 +218,42 @@ void main() {
 
     expect(await controller.uploadToBuffer(), isFalse);
     expect(repository.buffered, isEmpty);
+  });
+
+  test('内容上传先走原始 blob 接口，任务改用 addByHash 引用', () async {
+    await controller.reload();
+    final bytes = Uint8List.fromList([1, 2, 3, 4, 250]);
+    final hash = sha256.convert(bytes).toString();
+    controller.addFiles([('new.jar', bytes)]);
+
+    final newVersion = await controller.upload();
+
+    expect(newVersion, 'update-1');
+    expect(repository.blobChecks, [(hash, bytes.length)]);
+    expect(repository.uploadedBlobs[hash], bytes);
+    final task = repository.uploaded.single;
+    expect(task.path, 'new.jar');
+    expect(task.type, FileTaskType.addByHash);
+    expect(task.appendData.length, 64);
+    expect(utf8.decode(task.appendData), hash);
+    // 本地任务队列成功后清空，原始字节不再留在待提交任务里。
+    expect(controller.fileTasks.items, isEmpty);
+  });
+
+  test('已存在的 blob 跳过上传；上传到缓冲区同样使用哈希引用', () async {
+    await controller.reload();
+    final bytes = Uint8List.fromList([7, 8, 9]);
+    final hash = sha256.convert(bytes).toString();
+    repository.existingHashes.add(hash);
+    controller.addFiles([('new.jar', bytes)]);
+
+    final submitted = await controller.uploadToBuffer();
+
+    expect(submitted, isTrue);
+    expect(repository.uploadedBlobs, isEmpty);
+    expect(repository.blobChecks, [(hash, bytes.length)]);
+    final task = repository.buffered.single;
+    expect(task.type, FileTaskType.addByHash);
+    expect(utf8.decode(task.appendData), hash);
   });
 }

@@ -167,6 +167,7 @@ class _AdvancedSectionState extends State<AdvancedSection> {
         coveredDirs: info.coveredDirs,
         copyThreadCount: info.copyThreadCount,
         httpsEnabled: info.httpsEnabled,
+        passwordIsDefault: info.passwordIsDefault,
         currentVersion: info.currentVersion,
       );
     });
@@ -197,6 +198,7 @@ class _AdvancedSectionState extends State<AdvancedSection> {
         coveredDirs: updated,
         copyThreadCount: info.copyThreadCount,
         httpsEnabled: info.httpsEnabled,
+        passwordIsDefault: info.passwordIsDefault,
         currentVersion: info.currentVersion,
       );
     });
@@ -276,6 +278,7 @@ class _AdvancedSectionState extends State<AdvancedSection> {
             coveredDirs: info.coveredDirs,
             copyThreadCount: info.copyThreadCount,
             httpsEnabled: info.httpsEnabled,
+            passwordIsDefault: info.passwordIsDefault,
             currentVersion: result.version,
           );
         }

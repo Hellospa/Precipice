@@ -44,7 +44,14 @@ class _AppShellState extends State<AppShell> {
                   sizing: StackFit.expand,
                   children: [
                     const Manager(),
-                    const DashboardPage(),
+                    DashboardPage(
+                      active: _section == AppSection.dashboard,
+                      onOpenManager: () {
+                        setState(() {
+                          _section = AppSection.manager;
+                        });
+                      },
+                    ),
                     SettingsPage(active: _section == AppSection.settings),
                   ],
                 ),
