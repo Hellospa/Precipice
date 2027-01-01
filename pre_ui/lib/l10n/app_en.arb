@@ -11,6 +11,23 @@
   "managerSearch": "Search",
   "managerHintDirectoryPath": "Enter directory path",
   "managerHintSearchFile": "Search file in directory",
+  "managerHintSearchGlobal": "Search files in all directories",
+  "managerHintSearchSubtree": "Search files in this level and below",
+  "managerSearchEmpty": "No matching files",
+  "managerSearchScopeGlobal": "Global",
+  "managerSearchScopeCurrent": "Current",
+  "managerSearchScopeSubtree": "Below",
+  "managerSearchScopeGlobalTip": "Search the whole version tree",
+  "managerSearchScopeCurrentTip": "Only files directly in this level",
+  "managerSearchScopeSubtreeTip": "Search this level and every level below",
+  "managerFileFromPath": "From {path}",
+  "@managerFileFromPath": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "managerToolModeFolder": "Folder mode",
   "managerToolModeSearch": "Search mode",
   "managerToolGo": "Go to path",
@@ -137,6 +154,19 @@
   "versionRunning": "Running",
   "versionMenuSetRunning": "Set as running version",
   "versionMenuDelete": "Delete this version and its descendants",
+  "versionMenuRename": "Rename version",
+  "versionRenameTitle": "Rename version",
+  "versionRenameLabel": "Display name",
+  "versionRenameConfirm": "Rename",
+  "versionRenameInvalid": "The name cannot be empty and must be at most 80 characters.",
+  "versionRenameSuccess": "Version renamed to \"{name}\".",
+  "@versionRenameSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "versionDeleteTitle": "Delete version",
   "versionDeleteMessage": "This deletes \"{version}\" and every version derived from it ({total} in total). This cannot be undone.",
   "@versionDeleteMessage": {

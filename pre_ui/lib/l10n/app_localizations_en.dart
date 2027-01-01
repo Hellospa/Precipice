@@ -42,6 +42,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get managerHintSearchFile => 'Search file in directory';
 
   @override
+  String get managerHintSearchGlobal => 'Search files in all directories';
+
+  @override
+  String get managerHintSearchSubtree => 'Search files in this level and below';
+
+  @override
+  String get managerSearchEmpty => 'No matching files';
+
+  @override
+  String get managerSearchScopeGlobal => 'Global';
+
+  @override
+  String get managerSearchScopeCurrent => 'Current';
+
+  @override
+  String get managerSearchScopeSubtree => 'Below';
+
+  @override
+  String get managerSearchScopeGlobalTip => 'Search the whole version tree';
+
+  @override
+  String get managerSearchScopeCurrentTip =>
+      'Only files directly in this level';
+
+  @override
+  String get managerSearchScopeSubtreeTip =>
+      'Search this level and every level below';
+
+  @override
+  String managerFileFromPath(String path) {
+    return 'From $path';
+  }
+
+  @override
   String get managerToolModeFolder => 'Folder mode';
 
   @override
@@ -390,6 +424,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get versionMenuDelete => 'Delete this version and its descendants';
+
+  @override
+  String get versionMenuRename => 'Rename version';
+
+  @override
+  String get versionRenameTitle => 'Rename version';
+
+  @override
+  String get versionRenameLabel => 'Display name';
+
+  @override
+  String get versionRenameConfirm => 'Rename';
+
+  @override
+  String get versionRenameInvalid =>
+      'The name cannot be empty and must be at most 80 characters.';
+
+  @override
+  String versionRenameSuccess(String name) {
+    return 'Version renamed to \"$name\".';
+  }
 
   @override
   String get versionDeleteTitle => 'Delete version';

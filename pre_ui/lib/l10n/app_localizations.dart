@@ -164,6 +164,66 @@ abstract class AppLocalizations {
   /// **'Search file in directory'**
   String get managerHintSearchFile;
 
+  /// No description provided for @managerHintSearchGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Search files in all directories'**
+  String get managerHintSearchGlobal;
+
+  /// No description provided for @managerHintSearchSubtree.
+  ///
+  /// In en, this message translates to:
+  /// **'Search files in this level and below'**
+  String get managerHintSearchSubtree;
+
+  /// No description provided for @managerSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching files'**
+  String get managerSearchEmpty;
+
+  /// No description provided for @managerSearchScopeGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get managerSearchScopeGlobal;
+
+  /// No description provided for @managerSearchScopeCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get managerSearchScopeCurrent;
+
+  /// No description provided for @managerSearchScopeSubtree.
+  ///
+  /// In en, this message translates to:
+  /// **'Below'**
+  String get managerSearchScopeSubtree;
+
+  /// No description provided for @managerSearchScopeGlobalTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the whole version tree'**
+  String get managerSearchScopeGlobalTip;
+
+  /// No description provided for @managerSearchScopeCurrentTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Only files directly in this level'**
+  String get managerSearchScopeCurrentTip;
+
+  /// No description provided for @managerSearchScopeSubtreeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search this level and every level below'**
+  String get managerSearchScopeSubtreeTip;
+
+  /// No description provided for @managerFileFromPath.
+  ///
+  /// In en, this message translates to:
+  /// **'From {path}'**
+  String managerFileFromPath(String path);
+
   /// No description provided for @managerToolModeFolder.
   ///
   /// In en, this message translates to:
@@ -793,6 +853,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete this version and its descendants'**
   String get versionMenuDelete;
+
+  /// No description provided for @versionMenuRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename version'**
+  String get versionMenuRename;
+
+  /// No description provided for @versionRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename version'**
+  String get versionRenameTitle;
+
+  /// No description provided for @versionRenameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get versionRenameLabel;
+
+  /// No description provided for @versionRenameConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get versionRenameConfirm;
+
+  /// No description provided for @versionRenameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The name cannot be empty and must be at most 80 characters.'**
+  String get versionRenameInvalid;
+
+  /// No description provided for @versionRenameSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Version renamed to \"{name}\".'**
+  String versionRenameSuccess(String name);
 
   /// No description provided for @versionDeleteTitle.
   ///

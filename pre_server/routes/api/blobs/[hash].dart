@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
+import 'package:pre_server/job_guard.dart';
 import 'package:pre_server/protocol.dart';
 import 'package:pre_server/server_context.dart';
 import 'package:pre_server/version_indexer.dart';
@@ -56,11 +57,16 @@ Future<Response> _handle(RequestContext context, String hash) async {
           (expectedSize != null && file.lengthSync() != expectedSize)) {
         return Response(statusCode: HttpStatus.notFound);
       }
+      // 检查存在性也算一次"刚刚被使用"：刷新 mtime，避免上传方 HEAD 之后
+      // GC 在任务提交/发布之前把旧的孤儿 blob 删掉。
+      file.setLastModifiedSync(DateTime.now());
       return Response(
-        statusCode: HttpStatus.ok,
         headers: {'content-length': '${file.lengthSync()}'},
       );
     case HttpMethod.put:
+      // 后台任务执行期间拒绝新的写入（与其它写接口一致），避免与 GC 清扫
+      // 或版本发布交错；HEAD 是只读检查，仍放行。
+      ensureNoActiveJob(serverContext);
       try {
         final stored = await blob.storeStream(
           context.request.bytes(),

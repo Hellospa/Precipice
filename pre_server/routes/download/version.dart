@@ -7,7 +7,8 @@ import 'package:share/share.dart';
 /// `POST /download/version` —— 取当前版本名。
 ///
 /// 请求：`{"command": "get_current_version"}`
-/// 成功：`{"ok": true, "data": {"currentVersion": "..."}}`
+/// 成功：`{"ok": true, "data": {"currentVersion": "<ID>",
+/// "currentVersionName": "<显示名>"}}`
 Future<Response> onRequest(RequestContext context) =>
     handleWire(() => _handle(context));
 
@@ -18,5 +19,8 @@ Future<Response> _handle(RequestContext context) async {
   }
   final serverContext = context.read<ServerContext>();
   final indexer = serverContext.data['indexer'] as IndexerDatabase;
-  return wireOk({WireKey.currentVersion: indexer.currentVersion});
+  return wireOk({
+    WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
+  });
 }

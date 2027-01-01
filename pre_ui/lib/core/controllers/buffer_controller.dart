@@ -84,9 +84,9 @@ class BufferController extends ChangeNotifier {
   /// 返回 `(applied: 应用的任务数, version: 新版本名)`。成功后本控制器跟着切到
   /// 新版本（缓冲区按版本分桶，新版本自然是空的）；文件浏览器与版本树的切换
   /// 由调用方处理。
-  Future<({int applied, String version})> publish() async {
+  Future<({int applied, String version, String name})> publish() async {
     if (_version.isEmpty || _busy) {
-      return (applied: 0, version: _version);
+      return (applied: 0, version: _version, name: '');
     }
     _busy = true;
     _notify();
@@ -94,7 +94,7 @@ class BufferController extends ChangeNotifier {
       final result = await _repository.publishBuffer(version: _version);
       final version = result.version.isEmpty ? _version : result.version;
       await refresh(version);
-      return (applied: result.applied, version: version);
+      return (applied: result.applied, version: version, name: result.name);
     } on ApiException catch (error) {
       MsgStackData().pushError(error);
       rethrow;

@@ -63,6 +63,31 @@ class FileRepository {
     ];
   }
 
+  /// 在 [version] 的 [path] 目录下按文件名搜索 [query]。
+  ///
+  /// [scope] 决定搜索范围：全局 / 本层 / 下层（见 [FileSearchScope]）。
+  /// 服务端只返回文件，每个结果的 [ElementData.path] 都是完整虚拟路径。
+  Future<List<ElementData>> search({
+    required String path,
+    required String query,
+    required FileSearchScope scope,
+    String? version,
+  }) async {
+    final response = await _client.post(WireEndpoint.finder, {
+      WireKey.command: WireCommand.fileSearch,
+      WireKey.path: path,
+      WireKey.query: query,
+      WireKey.scope: scope.name,
+      if (version != null && version.isNotEmpty) WireKey.version: version,
+    }, authorize: true);
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    return [
+      for (final element in data[WireKey.elements] as List<dynamic>)
+        ElementData.fromJson(element as Map<String, dynamic>),
+    ];
+  }
+
   /// 读取 [path] 的文本内容，供在线编辑器使用。
   ///
   /// 二进制与超大文件只返回标志位，不返回内容（见 [FileContent]）。
@@ -148,7 +173,7 @@ class FileRepository {
   /// 服务端返回 202 + job，这里轮询到终态后返回
   /// `(applied: 应用的任务数, version: 新版本名)`；[version] 本身不会被修改。
   /// 兼容旧服务端直接返回最终结果的形状，页面调用方无需区分。
-  Future<({int applied, String version})> publishBuffer({
+  Future<({int applied, String version, String name})> publishBuffer({
     String? version,
   }) async {
     final response = await _client.post(WireEndpoint.buffer, {
@@ -163,6 +188,7 @@ class FileRepository {
     return (
       applied: data[WireKey.applied] as int? ?? 0,
       version: data[WireKey.version] as String? ?? '',
+      name: data[WireKey.name] as String? ?? '',
     );
   }
 

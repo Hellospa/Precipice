@@ -164,7 +164,7 @@ String _zipFileName(String version, List<String> requestedPaths) {
 
 /// Content-Disposition：ASCII 回退 + RFC 5987 的 UTF-8 文件名。
 String _contentDisposition(String fileName) {
-  final ascii = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '-');
+  final ascii = fileName.replaceAll(RegExp('[^A-Za-z0-9._-]'), '-');
   final encoded = Uri.encodeComponent(fileName);
   return 'attachment; filename="$ascii"; filename*=UTF-8\'\'$encoded';
 }

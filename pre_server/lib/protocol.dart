@@ -217,10 +217,24 @@ class WireRequest {
   String? get requestedVersion => optionalString(WireKey.version);
 }
 
+/// 解析请求里的版本标识。
+///
+/// 版本字段现在的标准取值是不可变 ID；为了兼容旧客户端/旧缓存里存的显示名，
+/// 找不到同 ID 的版本时再按显示名查一次，命中就换成对应 ID。两个都找不到时
+/// 原样返回，让调用方按“版本不存在”处理。
+///
 /// 请求里没给版本时：优先用索引的 currentVersion，否则兜底 'default'。
 String resolveVersion(IndexerDatabase indexer, String? requested) {
   final trimmed = requested?.trim();
   if (trimmed != null && trimmed.isNotEmpty) {
+    final byId = indexer.findVersion(trimmed);
+    if (byId != null) {
+      return byId.version;
+    }
+    final byName = indexer.findVersionByName(trimmed);
+    if (byName != null) {
+      return byName.version;
+    }
     return trimmed;
   }
   final current = indexer.currentVersion.trim();

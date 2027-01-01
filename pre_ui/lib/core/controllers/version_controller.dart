@@ -32,6 +32,16 @@ class VersionController extends ChangeNotifier {
   /// 旧服务端不返回该字段时为 null。
   String? get currentVersion => _currentVersion;
 
+  /// 版本 ID 对应的显示名；找不到时回退为 ID 本身。
+  String nameOf(String version) {
+    for (final node in _versions) {
+      if (node.version == version) {
+        return node.name;
+      }
+    }
+    return version;
+  }
+
   /// 标记当前选中的版本；持久化由 `FileBrowserController.setVersion` 负责。
   void select(String? version) {
     if (_selectedVersion == version) {
@@ -74,6 +84,24 @@ class VersionController extends ChangeNotifier {
     try {
       final current = await _repository.setRunning(version);
       _currentVersion = current.isEmpty ? null : current;
+      _notify();
+      return true;
+    } on ApiException catch (error) {
+      MsgStackData().pushError(error);
+      return false;
+    }
+  }
+
+  /// 只改显示名，版本 ID 保持不变；成功后更新本地版本树里的名字。
+  Future<bool> renameVersion(String version, String name) async {
+    try {
+      final confirmed = await _repository.rename(version, name);
+      for (final node in _versions) {
+        if (node.version == version) {
+          node.name = confirmed;
+          break;
+        }
+      }
       _notify();
       return true;
     } on ApiException catch (error) {

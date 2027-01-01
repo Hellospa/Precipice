@@ -38,7 +38,7 @@ void main() {
     configFile = File('${tempDir.path}/config.toml')
       ..writeAsStringSync('''
 password = "pw"
-minecraftDir = "${minecraftDir.path.replaceAll('\\', '\\\\')}"
+minecraftDir = "${minecraftDir.path.replaceAll(r'\', r'\\')}"
 coveredDirs = [
     "mods",
 ]
@@ -412,7 +412,7 @@ copyThreadCount = 2
       Map<String, dynamic>.from(first[WireKey.job] as Map),
     );
     final version = firstJob[WireKey.version] as String;
-    expect(version, startsWith('copy-'));
+    expect(firstJob[WireKey.name], startsWith('copy-'));
     expect(firstJob[WireKey.created], isTrue);
     expect(indexer.listFiles(version), contains('mods/a.jar'));
     expect(
@@ -424,13 +424,14 @@ copyThreadCount = 2
       jobs,
       Map<String, dynamic>.from(
         (await dataOf(
-          await route.onRequest(
-            contextFor({
-              WireKey.command: WireCommand.advancedCopyFrom,
-              WireKey.elevatedToken: token,
-            }),
-          ),
-        ))[WireKey.job] as Map,
+              await route.onRequest(
+                contextFor({
+                  WireKey.command: WireCommand.advancedCopyFrom,
+                  WireKey.elevatedToken: token,
+                }),
+              ),
+            ))[WireKey.job]
+            as Map,
       ),
     );
     expect(second[WireKey.created], isFalse);

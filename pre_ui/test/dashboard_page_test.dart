@@ -185,6 +185,7 @@ DashboardController _controller({bool withData = true}) {
           ? [
               BufferSummary(
                 version: _latest,
+                name: _latest,
                 pending: 3,
                 updatedAt: DateTime(2026, 12, 2, 10, 30),
               ),

@@ -19,12 +19,12 @@ class _FakeBufferRepository extends FileRepository {
   }
 
   @override
-  Future<({int applied, String version})> publishBuffer({
+  Future<({int applied, String version, String name})> publishBuffer({
     String? version,
   }) async {
     final count = tasks.length;
     tasks = [];
-    return (applied: count, version: 'update-1');
+    return (applied: count, version: 'update-1', name: 'update-1');
   }
 }
 

@@ -283,7 +283,7 @@ class _SetupPageState extends State<SetupPage> {
       if (!mounted) {
         return;
       }
-      _createdVersion = result.version;
+      _createdVersion = result.name.isEmpty ? result.version : result.name;
       _setStage(_Stage.done);
     });
   }

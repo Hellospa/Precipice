@@ -112,6 +112,27 @@ Dart 服务继续监听 `127.0.0.1:9000` 的 HTTP：本项目不用改任何配�
 - **下载**：`POST /download` 不再先压完整包到临时文件，而是按 stored zip
   边读 blob 边写响应，`Content-Length` 预先精确计算；仍是标准 zip。
 
+## 版本 ID、原子发布与垃圾回收（协议 v3）
+
+- **版本 ID 与显示名分离**：版本记录有不可变的 `version`（ID）和可改的 `name`
+  （显示名）。`files.version`、缓冲区键、任务参数、`currentVersion` 和客户端
+  缓存全部引用 ID；改名只改 `name`，不会影响任何引用。旧版本迁移时 ID 直接
+  沿用旧版本名，所以已有客户端/面板缓存无需清理。接口新增
+  `POST /api/version {"command":"rename","version":"<id>","name":"新名字"}`。
+- **发布是事务**：版本元数据（版本树 + `current`）保存在
+  `base/indexer/indexer.db` 的 `version_meta` 表；`versions.json` 只是每次提交
+  后原子写出的备份/导出。发布时「复制基准快照 → 应用任务 → 校验新版本完整
+  索引的 blob 引用 → 写版本节点/当前版本 → 清理对应缓冲区」在一个 SQLite
+  事务里提交（生产环境缓冲区与索引共用同一连接），失败或崩溃不会留下可见的
+  半个版本。工作区里的 `base/indexer/buffer.db` 会在首次以共享连接启动时自动
+  迁移进 `indexer.db` 的 `buffer` 表。
+- **GC**：`POST /api/version {"command":"gc"}`（可带 `graceHours`）入队后台
+  `gc_blobs` 任务。标记集合 = 所有保留版本索引引用 ∪ 未发布缓冲区任务引用；
+  只删除不在集合里且 mtime 超过宽限期（默认 24 小时）的 blob，并清理不属于
+  任何版本的孤儿索引行/缓冲区记录。`PUT /api/blobs` 在后台任务期间返回
+  `409 job_in_progress`；`HEAD`/`PUT` 命中已有 blob 时会刷新 mtime，避免在
+  “检查存在 → 提交任务 → 发布”之间被 GC 误删。
+
 [dart_frog_lint_badge]: https://img.shields.io/badge/style-dart_frog_lint-1DF9D2.svg
 [dart_frog_lint_link]: https://pub.dev/packages/dart_frog_lint
 [license_badge]: https://img.shields.io/badge/License-Apache%202.0-blue.svg

@@ -149,13 +149,13 @@ Stream<List<int>> streamStoredZip(Iterable<ZipStreamEntry> entries) async* {
   }
 }
 
-String _normalizeName(String name) => name.replaceAll('\\', '/');
+String _normalizeName(String name) => name.replaceAll(r'\', '/');
 
 class _DosStamp {
   const _DosStamp(this.time, this.date);
 
   factory _DosStamp.fromDateTime(DateTime value) {
-    final year = value.year.clamp(1980, 2107).toInt();
+    final year = value.year.clamp(1980, 2107);
     final time =
         ((value.hour & 0x1f) << 11) |
         ((value.minute & 0x3f) << 5) |
@@ -190,49 +190,49 @@ const int _methodStored = 0;
 const int _versionNeeded = 20;
 
 List<int> _localHeader(int nameLength, _DosStamp stamp) {
-  final data = ByteData(_localHeaderFixed);
-  data.setUint32(0, 0x04034b50, Endian.little);
-  data.setUint16(4, _versionNeeded, Endian.little);
-  data.setUint16(6, _flags, Endian.little);
-  data.setUint16(8, _methodStored, Endian.little);
-  data.setUint16(10, stamp.time, Endian.little);
-  data.setUint16(12, stamp.date, Endian.little);
-  data.setUint32(14, 0, Endian.little); // CRC 在 data descriptor 里
-  data.setUint32(18, 0, Endian.little);
-  data.setUint32(22, 0, Endian.little);
-  data.setUint16(26, nameLength, Endian.little);
-  data.setUint16(28, 0, Endian.little);
+  final data = ByteData(_localHeaderFixed)
+  ..setUint32(0, 0x04034b50, Endian.little)
+  ..setUint16(4, _versionNeeded, Endian.little)
+  ..setUint16(6, _flags, Endian.little)
+  ..setUint16(8, _methodStored, Endian.little)
+  ..setUint16(10, stamp.time, Endian.little)
+  ..setUint16(12, stamp.date, Endian.little)
+  ..setUint32(14, 0, Endian.little) // CRC 在 data descriptor 里
+  ..setUint32(18, 0, Endian.little)
+  ..setUint32(22, 0, Endian.little)
+  ..setUint16(26, nameLength, Endian.little)
+  ..setUint16(28, 0, Endian.little);
   return data.buffer.asUint8List();
 }
 
 List<int> _dataDescriptor(int crc, int size) {
-  final data = ByteData(_dataDescriptorSize);
-  data.setUint32(0, 0x08074b50, Endian.little);
-  data.setUint32(4, crc & _maxU32, Endian.little);
-  data.setUint32(8, size, Endian.little);
-  data.setUint32(12, size, Endian.little);
+  final data = ByteData(_dataDescriptorSize)
+  ..setUint32(0, 0x08074b50, Endian.little)
+  ..setUint32(4, crc & _maxU32, Endian.little)
+  ..setUint32(8, size, Endian.little)
+  ..setUint32(12, size, Endian.little);
   return data.buffer.asUint8List();
 }
 
 List<int> _centralHeader(_CentralRecord record) {
-  final data = ByteData(_centralHeaderFixed);
-  data.setUint32(0, 0x02014b50, Endian.little);
-  data.setUint16(4, _versionNeeded, Endian.little); // version made by
-  data.setUint16(6, _versionNeeded, Endian.little);
-  data.setUint16(8, _flags, Endian.little);
-  data.setUint16(10, _methodStored, Endian.little);
-  data.setUint16(12, record.stamp.time, Endian.little);
-  data.setUint16(14, record.stamp.date, Endian.little);
-  data.setUint32(16, record.crc & _maxU32, Endian.little);
-  data.setUint32(20, record.size, Endian.little);
-  data.setUint32(24, record.size, Endian.little);
-  data.setUint16(28, record.nameBytes.length, Endian.little);
-  data.setUint16(30, 0, Endian.little); // extra
-  data.setUint16(32, 0, Endian.little); // comment
-  data.setUint16(34, 0, Endian.little); // disk number start
-  data.setUint16(36, 0, Endian.little); // internal attributes
-  data.setUint32(38, 0, Endian.little); // external attributes
-  data.setUint32(42, record.localOffset, Endian.little);
+  final data = ByteData(_centralHeaderFixed)
+  ..setUint32(0, 0x02014b50, Endian.little)
+  ..setUint16(4, _versionNeeded, Endian.little) // version made by
+  ..setUint16(6, _versionNeeded, Endian.little)
+  ..setUint16(8, _flags, Endian.little)
+  ..setUint16(10, _methodStored, Endian.little)
+  ..setUint16(12, record.stamp.time, Endian.little)
+  ..setUint16(14, record.stamp.date, Endian.little)
+  ..setUint32(16, record.crc & _maxU32, Endian.little)
+  ..setUint32(20, record.size, Endian.little)
+  ..setUint32(24, record.size, Endian.little)
+  ..setUint16(28, record.nameBytes.length, Endian.little)
+  ..setUint16(30, 0, Endian.little) // extra
+  ..setUint16(32, 0, Endian.little) // comment
+  ..setUint16(34, 0, Endian.little) // disk number start
+  ..setUint16(36, 0, Endian.little) // internal attributes
+  ..setUint32(38, 0, Endian.little) // external attributes
+  ..setUint32(42, record.localOffset, Endian.little);
   return [...data.buffer.asUint8List(), ...record.nameBytes];
 }
 
@@ -241,14 +241,14 @@ List<int> _endOfCentralDirectory({
   required int centralSize,
   required int centralOffset,
 }) {
-  final data = ByteData(_eocdSize);
-  data.setUint32(0, 0x06054b50, Endian.little);
-  data.setUint16(4, 0, Endian.little); // number of this disk
-  data.setUint16(6, 0, Endian.little); // disk with central directory
-  data.setUint16(8, entryCount, Endian.little);
-  data.setUint16(10, entryCount, Endian.little);
-  data.setUint32(12, centralSize, Endian.little);
-  data.setUint32(16, centralOffset, Endian.little);
-  data.setUint16(20, 0, Endian.little); // comment length
+  final data = ByteData(_eocdSize)
+  ..setUint32(0, 0x06054b50, Endian.little)
+  ..setUint16(4, 0, Endian.little) // number of this disk
+  ..setUint16(6, 0, Endian.little) // disk with central directory
+  ..setUint16(8, entryCount, Endian.little)
+  ..setUint16(10, entryCount, Endian.little)
+  ..setUint32(12, centralSize, Endian.little)
+  ..setUint32(16, centralOffset, Endian.little)
+  ..setUint16(20, 0, Endian.little); // comment length
   return data.buffer.asUint8List();
 }

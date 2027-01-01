@@ -12,6 +12,8 @@ import 'package:share/share.dart';
 /// 请求（命令共用 `command` / `version` 两个键，参数一律平铺）：
 ///
 /// - 列举：`{"command": "list",   "version": "v1", "path": "mods"}`
+/// - 搜索：`{"command": "search", "version": "v1", "path": "mods",
+///   "query": "jei", "scope": "subtree"}`
 /// - 读取：`{"command": "read",   "version": "v1", "path": "config/a.toml"}`
 /// - 上传：`{"command": "update", "version": "v1", "tasks": [0, 1, ...]}`
 ///
@@ -19,9 +21,12 @@ import 'package:share/share.dart';
 ///
 /// - 列举：`{"version": ..., "path": ..., "defaultSyncMode": "must",
 ///   "elements": [{"name": ..., "isDirectory": ..., "syncMode": ...}]}`
+/// - 搜索：`{"version": ..., "path": ..., "query": ..., "scope": ...,
+///   "elements": [{"name": ..., "path": ..., "isDirectory": false,
+///   "syncMode": ...}]}`；只返回文件，`path` 是完整虚拟路径
 /// - 读取：`{"version": ..., "path": ..., "size": ..., "binary": ...,
 ///   "tooLarge": ..., "content": ...}`；`binary` / `tooLarge` 时不返回 `content`
-/// - 上传：`{"version": ...}`；这里返回的是**新版本**的名字
+/// - 上传：`{"version": <新版本 ID>, "name": <新版本显示名>}`
 Future<Response> onRequest(RequestContext context) =>
     handleWire(() => _handle(context));
 
@@ -30,6 +35,8 @@ Future<Response> _handle(RequestContext context) async {
   switch (request.command) {
     case WireCommand.fileList:
       return _list(request);
+    case WireCommand.fileSearch:
+      return _search(request);
     case WireCommand.fileRead:
       return _read(request);
     case WireCommand.fileUpdate:
@@ -74,6 +81,55 @@ Response _list(WireRequest request) {
     WireKey.version: versionName,
     WireKey.path: dirPath,
     WireKey.defaultSyncMode: defaultMode.name,
+    WireKey.elements: elements,
+  });
+}
+
+/// 按文件名搜索当前版本内的文件，范围由 [WireKey.scope] 决定。
+///
+/// 只返回文件（目录不能作为搜索结果的落点，也没有对应的 FileTile 操作），
+/// 每个结果带完整虚拟路径 [WireKey.path]，前端据此显示来源并执行操作。
+/// `scope` 缺省为 `current`，与旧版搜索框只搜当前层的行为保持一致。
+Response _search(WireRequest request) {
+  final serverContext = request.context.read<ServerContext>();
+  final indexer = serverContext.data['indexer'] as IndexerDatabase;
+  final versionName = resolveVersion(indexer, request.requestedVersion);
+
+  final scopeName =
+      request.optionalString(WireKey.scope) ?? FileSearchScope.current.name;
+  final scope = FileSearchScope.values.asNameMap()[scopeName];
+  if (scope == null) {
+    throw WireException.invalidArgument('Unknown search scope: "$scopeName".');
+  }
+
+  final dirPath = requireVirtualPath(
+    request.optionalString(WireKey.path) ?? '',
+  );
+  final query = request.requiredString(WireKey.query);
+  final paths = indexer.searchFiles(
+    versionName,
+    query,
+    directory: dirPath,
+    scope: scope,
+  );
+  final defaultMode = indexer.defaultSyncMode;
+  final modes = indexer.syncModes(versionName);
+
+  final elements = [
+    for (final path in paths)
+      {
+        WireKey.name: path.substring(path.lastIndexOf('/') + 1),
+        WireKey.path: path,
+        WireKey.isDirectory: false,
+        WireKey.syncMode: (modes[path] ?? defaultMode).name,
+      },
+  ];
+
+  return wireOk({
+    WireKey.version: versionName,
+    WireKey.path: dirPath,
+    WireKey.query: query,
+    WireKey.scope: scope.name,
     WireKey.elements: elements,
   });
 }
@@ -138,5 +194,8 @@ Response _update(WireRequest request) {
     tasks: tasks,
     description: 'Updated via web UI (${tasks.length} changes)',
   );
-  return wireOk({WireKey.version: version});
+  return wireOk({
+    WireKey.version: version,
+    WireKey.name: indexer.versionNameOf(version) ?? version,
+  });
 }

@@ -285,7 +285,7 @@ class _AdvancedSectionState extends State<AdvancedSection> {
       });
       _showMessage(
         result.created
-            ? l10n.settingsAdvancedCopyFromDone(result.version)
+            ? l10n.settingsAdvancedCopyFromDone(result.name)
             : l10n.settingsAdvancedCopyFromUnchanged,
         MessageType.info,
       );

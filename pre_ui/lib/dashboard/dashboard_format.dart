@@ -7,12 +7,12 @@ enum VersionKind { sync, web, other }
 VersionKind kindOf(VersionData version) {
   final description = version.description.toLowerCase();
   if (description.startsWith('synced from') ||
-      version.version.startsWith('copy-')) {
+      version.name.startsWith('copy-')) {
     return VersionKind.sync;
   }
   if (description.startsWith('updated via web ui') ||
       description.startsWith('published via web ui') ||
-      version.version.startsWith('update-')) {
+      version.name.startsWith('update-')) {
     return VersionKind.web;
   }
   return VersionKind.other;

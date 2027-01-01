@@ -41,7 +41,7 @@ void main() {
     final request = _MockRequest();
     when(() => request.method).thenReturn(method);
     when(() => request.headers).thenReturn(headers);
-    when(() => request.body()).thenAnswer((_) async => body);
+    when(request.body).thenAnswer((_) async => body);
     when(() => request.uri).thenReturn(Uri.parse('http://localhost/'));
 
     final ctx = _MockRequestContext();
@@ -56,7 +56,7 @@ void main() {
   Future<Map<String, dynamic>> errorCodeOf(Response response) async {
     final body = envelope(await response.body());
     expect(body[WireKey.ok], isFalse);
-    return (body[WireKey.error] as Map<String, dynamic>);
+    return body[WireKey.error] as Map<String, dynamic>;
   }
 
   group('bearerToken', () {

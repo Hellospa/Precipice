@@ -142,7 +142,7 @@ class JobStore {
 
   bool get hasUnfinished {
     final rows = _db.select(
-      "SELECT COUNT(*) AS count FROM jobs WHERE status IN (?, ?)",
+      'SELECT COUNT(*) AS count FROM jobs WHERE status IN (?, ?)',
       [WireJobStatus.queued, WireJobStatus.running],
     );
     return (rows.first['count'] as int) > 0;
@@ -151,7 +151,7 @@ class JobStore {
   /// 取出最早入队的 queued 任务并原子地标记成 running。
   JobRecord? claimNextQueued() {
     final rows = _db.select(
-      "SELECT * FROM jobs WHERE status = ? ORDER BY id ASC LIMIT 1",
+      'SELECT * FROM jobs WHERE status = ? ORDER BY id ASC LIMIT 1',
       [WireJobStatus.queued],
     );
     if (rows.isEmpty) {
@@ -171,7 +171,7 @@ class JobStore {
   }
 
   void updateProgress(int id, double progress, String? message) {
-    final clamped = progress.clamp(0.0, 1.0).toDouble();
+    final clamped = progress.clamp(0.0, 1.0);
     _db.execute(
       'UPDATE jobs SET progress = ?, message = COALESCE(?, message), '
       'updated_at = ? WHERE id = ? AND status = ?',
@@ -225,9 +225,9 @@ class JobStore {
   /// 只保留最近 [keep] 条已结束的任务记录，避免历史表无限增长。
   void pruneFinished({int keep = 200}) {
     _db.execute(
-      "DELETE FROM jobs WHERE status IN (?, ?) AND id NOT IN ("
-      "SELECT id FROM jobs WHERE status IN (?, ?) ORDER BY id DESC LIMIT ?"
-      ")",
+      'DELETE FROM jobs WHERE status IN (?, ?) AND id NOT IN ('
+      'SELECT id FROM jobs WHERE status IN (?, ?) ORDER BY id DESC LIMIT ?'
+      ')',
       [
         WireJobStatus.succeeded,
         WireJobStatus.failed,

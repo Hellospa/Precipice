@@ -56,7 +56,7 @@ class _FakeAdvanced extends AdvancedRepository {
 
   @override
   Future<CopyFromResult> copyFrom(String elevatedToken) async =>
-      (version: 'copy-1', created: true);
+      (version: 'copy-1', name: 'copy-1', created: true);
 
   @override
   Future<void> completeSetup(String elevatedToken) async {

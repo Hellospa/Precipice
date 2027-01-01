@@ -39,7 +39,7 @@ void main() {
     final request = _MockRequest();
     when(() => request.method).thenReturn(HttpMethod.post);
     when(
-      () => request.body(),
+      request.body,
     ).thenAnswer((_) async => raw.isEmpty ? jsonEncode(body) : raw);
     when(
       () => request.uri,

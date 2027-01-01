@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -16,24 +18,50 @@ import 'package:sqlite3/sqlite3.dart';
 class BufferStore {
   /// 以 [folderPath] 为根创建缓冲区，数据库位于
   /// `<folderPath>/indexer/buffer.db`（和版本索引放在同一个目录下）。
-  BufferStore(this.folderPath);
+  ///
+  /// 生产环境优先用 [BufferStore.fromIndexer]：缓冲区表与版本索引共用同一个
+  /// SQLite 连接，发布事务才能把「写索引 + 写版本树 + 清缓冲区」原子提交。
+  /// 这个独立构造器保留给单元测试/离线工具。
+  BufferStore(this.folderPath) : _sharedIndexer = null;
+
+  /// 与 [indexer] 共用数据库连接的缓冲区（表 `buffer` 建在 `indexer.db` 中）。
+  BufferStore.fromIndexer(IndexerDatabase indexer)
+    : folderPath = indexer.folderPath,
+      _sharedIndexer = indexer;
 
   /// 存储根目录，数据库位于 `<folderPath>/indexer/buffer.db`。
   final String folderPath;
+
+  final IndexerDatabase? _sharedIndexer;
 
   late Database _database;
   bool _opened = false;
 
   String get _databasePath => '$folderPath/indexer/buffer.db';
 
+  /// 是否与版本索引共用同一个连接（生产环境为 true）。
+  bool get sharesIndexerDatabase => _sharedIndexer != null;
+
   /// 打开数据库（必要时创建 indexer 目录与表）。
   void open() {
     if (_opened) {
       return;
     }
+    final shared = _sharedIndexer;
+    if (shared != null) {
+      _database = shared.database;
+      _opened = true;
+      _ensureTable();
+      _migrateLegacyIfNeeded();
+      return;
+    }
     File(_databasePath).parent.createSync(recursive: true);
     _database = sqlite3.open(_databasePath);
     _opened = true;
+    _ensureTable();
+  }
+
+  void _ensureTable() {
     _database.execute('''
       CREATE TABLE IF NOT EXISTS buffer (
         version    TEXT PRIMARY KEY,
@@ -41,6 +69,47 @@ class BufferStore {
         updated_at TEXT NOT NULL
       )
     ''');
+  }
+
+  /// 从旧的独立 `buffer.db` 迁移尚未发布的任务到共享的连接。
+  ///
+  /// 迁移成功后把旧文件改名为 `.migrated`，下次启动不会重复导入。
+  void _migrateLegacyIfNeeded() {
+    final count = _database.select('SELECT COUNT(*) AS n FROM buffer');
+    if ((count.first['n'] as int) > 0) {
+      return;
+    }
+    final legacy = File(_databasePath);
+    if (!legacy.existsSync()) {
+      return;
+    }
+    Database? old;
+    var migrated = false;
+    try {
+      old = sqlite3.open(legacy.path);
+      final rows = old.select(
+        'SELECT version, tasks, updated_at FROM buffer',
+      );
+      for (final row in rows) {
+        _database.execute(
+          'INSERT OR REPLACE INTO buffer (version, tasks, updated_at) '
+          'VALUES (?, ?, ?)',
+          [row['version'], row['tasks'], row['updated_at']],
+        );
+      }
+      migrated = true;
+    } catch (_) {
+      // 旧缓冲区损坏时忽略，不影响共享表继续工作。
+    } finally {
+      old?.close();
+    }
+    if (migrated) {
+      try {
+        legacy.renameSync('${legacy.path}.migrated');
+      } catch (_) {
+        // 改名失败最多导致下次启动再次尝试（表中非空后也不会重复导入）。
+      }
+    }
   }
 
   /// 把 [tasks] 追加进 [version] 的缓冲区，返回归并后待发布的任务数。
@@ -107,10 +176,55 @@ class BufferStore {
     return _database.updatedRows > 0;
   }
 
+  /// 缓冲区里所有未发布任务引用到的 blob 哈希（GC 的 mark 集合之一）。
+  ///
+  /// 任务只保存哈希引用；这些 blob 已经落盘但还不属于任何版本。只按版本
+  /// 索引做 GC 会把它们当成垃圾删掉。
+  Set<String> referencedHashes() {
+    open();
+    final rows = _database.select('SELECT tasks FROM buffer');
+    final hashes = <String>{};
+    final pattern = RegExp(r'^[0-9a-f]{64}$');
+    for (final row in rows) {
+      try {
+        for (final task in _decodeTasks(row['tasks'])) {
+          if (task.type != FileTaskType.addByHash &&
+              task.type != FileTaskType.modifyByHash) {
+            continue;
+          }
+          final hash = utf8.decode(task.appendData).trim().toLowerCase();
+          if (pattern.hasMatch(hash)) {
+            hashes.add(hash);
+          }
+        }
+      } catch (_) {
+        // 单条缓冲区记录损坏不应让整个 GC 失败；它不参与 mark。
+      }
+    }
+    return hashes;
+  }
+
+  /// 清掉不属于任何存活版本的缓冲区记录（版本树为空时不动，避免误删）。
+  int removeOrphanEntries(Set<String> validVersionIds) {
+    open();
+    if (validVersionIds.isEmpty) {
+      return 0;
+    }
+    final placeholders = List.filled(validVersionIds.length, '?').join(',');
+    _database.execute(
+      'DELETE FROM buffer WHERE version NOT IN ($placeholders)',
+      validVersionIds.toList(),
+    );
+    return _database.updatedRows;
+  }
+
   /// 关闭数据库。
   void close() {
     if (_opened) {
-      _database.close();
+      // 共享连接由 IndexerDatabase 负责关闭。
+      if (_sharedIndexer == null) {
+        _database.close();
+      }
       _opened = false;
     }
   }

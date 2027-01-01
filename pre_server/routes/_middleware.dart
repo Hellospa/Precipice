@@ -54,15 +54,15 @@ Handler middleware(Handler handler) {
         return response.copyWith(headers: _corsHeaders);
       } catch (error, stackTrace) {
         stopwatch.stop();
-        serverLogger.logRequest(
+        serverLogger..logRequest(
           method: method,
           path: context.request.uri.path,
           query: context.request.uri.query,
           status: 500,
           durationMs: stopwatch.elapsedMilliseconds,
           body: body,
-        );
-        serverLogger.insideLog(
+        )
+        ..insideLog(
           'handler error: $method ${context.request.uri.path}',
           error: error,
           stackTrace: stackTrace,

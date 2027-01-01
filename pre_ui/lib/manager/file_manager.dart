@@ -20,6 +20,7 @@ class FileManager extends StatefulWidget {
     required this.bufferController,
     this.onVersionCreated,
     this.onEditFile,
+    this.versionLabel,
   });
 
   /// 由 Manager 持有，方便版本切换时驱动文件列表刷新。
@@ -34,12 +35,16 @@ class FileManager extends StatefulWidget {
   /// 右键「编辑」文件时回调（版本内完整路径）：由 Manager 打开文本编辑视图。
   final ValueChanged<String>? onEditFile;
 
+  /// 把版本 ID 映射成显示名；只影响界面文案，请求里仍传 ID。
+  final String Function(String version)? versionLabel;
+
   @override
   _FileManagerState createState() => _FileManagerState();
 }
 
 class _FileManagerState extends State<FileManager> {
   final TextEditingController directoryController = TextEditingController();
+  final FocusNode _fieldFocusNode = FocusNode();
 
   /// 目录模式 / 搜索模式各自的输入内容，互不覆盖。
   String _directoryText = '';
@@ -53,6 +58,14 @@ class _FileManagerState extends State<FileManager> {
   FileBrowserController get _browser => widget.controller;
   BufferController get _buffer => widget.bufferController;
 
+  String get _currentVersionLabel {
+    final version = _browser.currentVersion;
+    if (version.isEmpty) {
+      return '';
+    }
+    return widget.versionLabel?.call(version) ?? version;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -60,14 +73,24 @@ class _FileManagerState extends State<FileManager> {
     _lastSearchMode = _browser.isSearchMode;
     _directoryText = _browser.currentDirectory;
     directoryController.text = _directoryText;
+    _fieldFocusNode.addListener(_onFieldFocusChanged);
     _browser.addListener(_onBrowserChanged);
   }
 
   @override
   void dispose() {
     _browser.removeListener(_onBrowserChanged);
+    _fieldFocusNode.removeListener(_onFieldFocusChanged);
+    _fieldFocusNode.dispose();
     directoryController.dispose();
     super.dispose();
+  }
+
+  /// 焦点变化只影响输入框外壳的描边，重建一次让整块 RRect 一起亮。
+  void _onFieldFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onBrowserChanged() {
@@ -126,7 +149,8 @@ class _FileManagerState extends State<FileManager> {
   /// 文件 tile 的菜单：切换同步模式 + 编辑 + 复制路径 + 删除。
   List<TileMenuItem> _fileMenuItems(ElementData file) {
     final l10n = AppLocalizations.of(context);
-    final path = joinPath(_browser.currentDirectory, file.name);
+    // 搜索结果可能来自别的目录：优先用服务端给的完整路径，别拿当前目录硬拼。
+    final path = file.path ?? joinPath(_browser.currentDirectory, file.name);
     return [
       TileMenuItem.header(l10n.tileMenuSyncMode),
       for (final mode in SyncMode.values)
@@ -134,7 +158,7 @@ class _FileManagerState extends State<FileManager> {
           syncModeLabel(l10n, mode),
           leading: _syncModeDot(mode),
           trailing: file.syncMode == mode ? _checkMark : null,
-          onSelected: () => _browser.changeSyncMode(file.name, mode),
+          onSelected: () => _browser.changeSyncModeAt(path, mode),
         ),
       const TileMenuItem.divider(),
       TileMenuItem.header(l10n.tileMenuActions),
@@ -149,7 +173,7 @@ class _FileManagerState extends State<FileManager> {
         leading: _menuIcon(Icons.copy_rounded),
         onSelected: () => _copyPath(path),
       ),
-      _deleteMenuItem(file.name, isDirectory: false),
+      _deleteMenuItem(file.name, isDirectory: false, path: path),
     ];
   }
 
@@ -176,23 +200,32 @@ class _FileManagerState extends State<FileManager> {
       ),
       if (!isParent) ...[
         const TileMenuItem.divider(),
-        _deleteMenuItem(name, isDirectory: true),
+        _deleteMenuItem(name, isDirectory: true, path: path),
       ],
     ];
   }
 
-  TileMenuItem _deleteMenuItem(String name, {required bool isDirectory}) {
+  TileMenuItem _deleteMenuItem(
+    String name, {
+    required bool isDirectory,
+    required String path,
+  }) {
     return TileMenuItem.action(
       AppLocalizations.of(context).tileMenuDelete,
       leading: _menuIcon(Icons.delete_outline_rounded, color: PColors.roseRed),
-      onSelected: () => _confirmDelete(name, isDirectory: isDirectory),
+      onSelected: () =>
+          _confirmDelete(name, isDirectory: isDirectory, path: path),
     );
   }
 
   /// 删除是不可逆的界面操作，先确认再入队。
   ///
   /// 入队后只是本地列表变化，点「上传」才会提交到服务端，所以文案里要说清楚。
-  Future<void> _confirmDelete(String name, {required bool isDirectory}) async {
+  Future<void> _confirmDelete(
+    String name, {
+    required bool isDirectory,
+    required String path,
+  }) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -232,7 +265,7 @@ class _FileManagerState extends State<FileManager> {
     if (confirmed != true) {
       return;
     }
-    _browser.deleteEntry(name);
+    _browser.deleteEntryAt(path);
   }
 
   /// 复制虚拟路径到剪贴板，并给一个轻提示。
@@ -251,6 +284,7 @@ class _FileManagerState extends State<FileManager> {
       context,
       buffer: _buffer,
       version: _browser.currentVersion,
+      versionName: _currentVersionLabel,
     );
     await _applyCreatedVersion(newVersion);
   }
@@ -303,6 +337,9 @@ class _FileManagerState extends State<FileManager> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final showingSearchResults =
+        _browser.isSearchMode && _browser.searchQuery.isNotEmpty;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -327,39 +364,68 @@ class _FileManagerState extends State<FileManager> {
             ),
             Expanded(
               child: RepaintBoundary(
-                child: ListView.builder(
-                  itemExtent: 48,
-                  itemCount: _browser.uiFiles.length,
-                  itemBuilder: (context, index) {
-                    final file = _browser.uiFiles[index];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: file.isDirectory
-                          ? DirectoryTile(
-                              directoryName: file.name,
-                              onTap: () {
-                                _browser.openDirectory(file.name);
-                              },
-                              onSecondaryTap: (position) => showTileContextMenu(
-                                context,
-                                position,
-                                _directoryMenuItems(file.name),
+                child: showingSearchResults && _browser.uiFiles.isEmpty
+                    ? Center(
+                        child: _browser.isSearching
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                l10n.managerSearchEmpty,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF52666F),
+                                ),
                               ),
-                            )
-                          : FileTile(
-                              fileName: file.name,
-                              syncMode: file.syncMode,
-                              parentDir: _browser.currentDirectory,
-                              onSyncModeChanged: _browser.changeSyncMode,
-                              onSecondaryTap: (position) => showTileContextMenu(
-                                context,
-                                position,
-                                _fileMenuItems(file),
-                              ),
-                            ),
-                    );
-                  },
-                ),
+                      )
+                    : ListView.builder(
+                        // 搜索结果多一行「来自 …」的来源路径，tile 从 40 增高到
+                        // 48，加上下各 4 的间距后是 56。
+                        itemExtent: showingSearchResults ? 56 : 48,
+                        itemCount: _browser.uiFiles.length,
+                        itemBuilder: (context, index) {
+                          final file = _browser.uiFiles[index];
+                          final path =
+                              file.path ??
+                              joinPath(_browser.currentDirectory, file.name);
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: file.isDirectory
+                                ? DirectoryTile(
+                                    directoryName: file.name,
+                                    onTap: () {
+                                      _browser.openDirectory(file.name);
+                                    },
+                                    onSecondaryTap: (position) =>
+                                        showTileContextMenu(
+                                          context,
+                                          position,
+                                          _directoryMenuItems(file.name),
+                                        ),
+                                  )
+                                : FileTile(
+                                    fileName: file.name,
+                                    syncMode: file.syncMode,
+                                    parentDir: parentPath(path),
+                                    sourcePath: showingSearchResults
+                                        ? path
+                                        : null,
+                                    onSyncModeChanged: (_, mode) =>
+                                        _browser.changeSyncModeAt(path, mode),
+                                    onSecondaryTap: (position) =>
+                                        showTileContextMenu(
+                                          context,
+                                          position,
+                                          _fileMenuItems(file),
+                                        ),
+                                  ),
+                          );
+                        },
+                      ),
               ),
             ),
           ],
@@ -369,21 +435,110 @@ class _FileManagerState extends State<FileManager> {
   }
 
   Widget _toolbarTooltip(String message, Widget child) {
-    return Tooltip(
-      message: message,
-      waitDuration: const Duration(milliseconds: 400),
-      preferBelow: true,
-      verticalOffset: 10,
+    return PrecipiceTooltip(message: message, child: child);
+  }
+
+  /// 输入框外壳：圆角填充 + 聚焦描边 + （搜索模式下）左侧范围标签和分割线。
+  ///
+  /// 填充和描边画在外层 RRect 上，里面的 [TextField] 永远无边框、无下划线。
+  /// 以后再加别的标签，只要往标签行里放、输入区域保持透明即可；聚焦时描边
+  /// 包住标签、分割线和输入整块，不会只亮输入那一段。
+  Widget _buildFieldSurface(AppLocalizations l10n, String hintText) {
+    final searchMode = _browser.isSearchMode;
+    final focused = _fieldFocusNode.hasFocus;
+    const radius = BorderRadius.all(Radius.circular(6));
+    const focusColor = Color(0xFF6E98AD);
+
+    return AnimatedContainer(
+      key: const ValueKey('manager-search-field'),
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      height: 36,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: Colors.white70,
+        color: PColors.primaryColor.withValues(alpha: 0.3),
+        borderRadius: radius,
+        border: Border.all(
+          color: focused ? focusColor : Colors.transparent,
+          width: 1.5,
+        ),
       ),
-      textStyle: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        color: Color.fromARGB(197, 96, 125, 139),
+      child: Row(
+        children: [
+          if (searchMode) ...[
+            // 标签和输入属于同一个输入框：点标签时不要让 TextField 失去焦点。
+            TextFieldTapRegion(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    for (final scope in FileSearchScope.values)
+                      _SearchScopeTag(
+                        key: ValueKey('manager-search-scope-${scope.name}'),
+                        scope: scope,
+                        label: _searchScopeLabel(l10n, scope),
+                        tooltip: _searchScopeTooltip(l10n, scope),
+                        selected: _browser.searchScope == scope,
+                        onTap: () => _browser.search(
+                          directoryController.text,
+                          scope: scope,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 18,
+              margin: const EdgeInsets.only(left: 8, right: 10),
+              color: const Color(0xFFC3D3DB),
+            ),
+          ],
+          Expanded(
+            child: TextField(
+              controller: directoryController,
+              focusNode: _fieldFocusNode,
+              onChanged: _rememberFieldText,
+              cursorColor: PColors.darkTextColor,
+              style: const TextStyle(
+                fontSize: 14,
+                color: PColors.darkTextColor,
+              ),
+              decoration: InputDecoration(
+                hintText: hintText,
+                hintStyle: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF52666F),
+                ),
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                // 外层描边占 1.5，14px 文字行高 21，上下各 6 正好撑满 36。
+                // 搜索模式的左侧留白由标签和分割线占位，文字不再额外缩进。
+                contentPadding: EdgeInsets.fromLTRB(
+                  searchMode ? 0 : 12,
+                  6,
+                  12,
+                  6,
+                ),
+              ),
+              onSubmitted: (value) {
+                if (_browser.isSearchMode) {
+                  _browser.search(value);
+                  return;
+                }
+                _browser.goTo(value);
+              },
+            ),
+          ),
+        ],
       ),
-      child: child,
     );
   }
 
@@ -393,7 +548,11 @@ class _FileManagerState extends State<FileManager> {
         ? l10n.managerSearch
         : l10n.managerGo;
     final fieldHint = _browser.isSearchMode
-        ? l10n.managerHintSearchFile
+        ? switch (_browser.searchScope) {
+            FileSearchScope.global => l10n.managerHintSearchGlobal,
+            FileSearchScope.current => l10n.managerHintSearchFile,
+            FileSearchScope.subtree => l10n.managerHintSearchSubtree,
+          }
         : l10n.managerHintDirectoryPath;
     return Container(
       decoration: BoxDecoration(
@@ -462,7 +621,7 @@ class _FileManagerState extends State<FileManager> {
                   verticalOffset: -10,
                   message: _browser.currentVersion.isEmpty
                       ? l10n.unknownVersion
-                      : _browser.currentVersion,
+                      : _currentVersionLabel,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
                     color: Colors.white70,
@@ -476,7 +635,7 @@ class _FileManagerState extends State<FileManager> {
                   child: Text(
                     _browser.currentVersion.isEmpty
                         ? l10n.unknownVersion
-                        : _browser.currentVersion,
+                        : _currentVersionLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -496,33 +655,7 @@ class _FileManagerState extends State<FileManager> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 100),
-                child: SizedBox(
-                  height: 36,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: TextField(
-                      controller: directoryController,
-                      onChanged: _rememberFieldText,
-                      style: const TextStyle(
-                        color: Color.fromARGB(197, 38, 40, 41),
-                      ),
-                      decoration: InputDecoration(
-                        focusColor: Colors.blueGrey,
-                        hintText: fieldHint,
-                        hintStyle: const TextStyle(
-                          color: Color.fromARGB(198, 112, 120, 124),
-                        ),
-                      ),
-                      onSubmitted: (value) {
-                        if (_browser.isSearchMode) {
-                          _browser.search(value);
-                          return;
-                        }
-                        _browser.goTo(value);
-                      },
-                    ),
-                  ),
-                ),
+                child: _buildFieldSurface(l10n, fieldHint),
               ),
             ),
           ),
@@ -614,6 +747,112 @@ class _FileManagerState extends State<FileManager> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+String _searchScopeLabel(AppLocalizations l10n, FileSearchScope scope) {
+  return switch (scope) {
+    FileSearchScope.global => l10n.managerSearchScopeGlobal,
+    FileSearchScope.current => l10n.managerSearchScopeCurrent,
+    FileSearchScope.subtree => l10n.managerSearchScopeSubtree,
+  };
+}
+
+String _searchScopeTooltip(AppLocalizations l10n, FileSearchScope scope) {
+  return switch (scope) {
+    FileSearchScope.global => l10n.managerSearchScopeGlobalTip,
+    FileSearchScope.current => l10n.managerSearchScopeCurrentTip,
+    FileSearchScope.subtree => l10n.managerSearchScopeSubtreeTip,
+  };
+}
+
+/// 三个范围标签共用同一套低饱和度的蓝灰配色，不再按范围分色。
+typedef _ScopeTagPalette = ({Color foreground, Color background, Color border});
+
+const _ScopeTagPalette _scopeTagSelectedPalette = (
+  foreground: Color(0xFF2F4B59),
+  background: Color(0xFFD5E3E9),
+  border: Color(0xFFA5BECB),
+);
+
+/// GitHub label 风格的圆角胶囊标签：选中是统一的蓝灰浅底，未选中只有描边。
+class _SearchScopeTag extends StatefulWidget {
+  const _SearchScopeTag({
+    super.key,
+    required this.scope,
+    required this.label,
+    required this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final FileSearchScope scope;
+  final String label;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SearchScopeTag> createState() => _SearchScopeTagState();
+}
+
+class _SearchScopeTagState extends State<_SearchScopeTag> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final background = selected
+        ? _scopeTagSelectedPalette.background
+        : _hovered
+        ? Colors.white.withValues(alpha: 0.65)
+        : Colors.transparent;
+    final borderColor = selected
+        ? _scopeTagSelectedPalette.border
+        : _hovered
+        ? const Color(0xFF9CB7C4)
+        : const Color(0xFFBCCDD6);
+    final foreground = selected
+        ? _scopeTagSelectedPalette.foreground
+        : _hovered
+        ? const Color(0xFF3E5663)
+        : const Color(0xFF52666F);
+
+    return PrecipiceTooltip(
+      message: widget.tooltip,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: borderColor),
+              ),
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

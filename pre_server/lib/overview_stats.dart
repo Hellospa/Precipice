@@ -48,6 +48,7 @@ Map<String, dynamic> buildOverview(ServerContext context) {
       });
     versions.add({
       WireKey.version: node.version,
+      WireKey.name: node.name,
       WireKey.files: hashes.length,
       WireKey.bytes: versionBytes,
       WireKey.sync: syncCounts,
@@ -76,6 +77,7 @@ Map<String, dynamic> buildOverview(ServerContext context) {
     WireKey.passwordIsDefault: context.passwordIsDefault,
     WireKey.protocolVersion: Wire.protocolVersion,
     WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
     WireKey.versions: versions,
     WireKey.storage: {
       WireKey.blobs: blobStats.count,

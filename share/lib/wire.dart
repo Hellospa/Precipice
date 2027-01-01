@@ -28,8 +28,9 @@
 /// | `POST /bootstrap` | `set_password` | `password` | `{token}`（只在还没设密码时可用） |
 /// | `POST /bootstrap` | `status` | — | `{hasPassword}`（公开，用来决定首次配置页的入口） |
 /// | `POST /api/finder` | `list` | `version?` `path` | `{version, path, defaultSyncMode, elements[]}` |
+/// | `POST /api/finder` | `search` | `version?` `path` `query` `scope?` | `{version, path, query, scope, elements[]}` |
 /// | `POST /api/finder` | `read` | `version?` `path` | `{version, path, size, binary, tooLarge, content?}` |
-/// | `POST /api/finder` | `update` | `version?` `tasks` | `{version}`（返回新版本名） |
+/// | `POST /api/finder` | `update` | `version?` `tasks` | `{version, name}`（返回新版本 ID 与显示名） |
 /// | `POST /api/buffer` | `update` | `version?` `tasks` | `{version, pending}` |
 /// | `POST /api/buffer` | `list` | `version?` | `{buffers[]}` |
 /// | `POST /api/buffer` | `publish` | `version?` | `{job}`（202，后台任务） |
@@ -38,27 +39,45 @@
 /// | `HEAD /api/blobs/<sha256>` | — | `size?`（query） | 200 存在 / 404 不存在 |
 /// | `POST /api/jobs` | `get` | `jobId` | `{job}` |
 /// | `POST /api/jobs` | `list` | `limit?` | `{jobs[]}` |
-/// | `POST /api/version` | `list` | — | `{versions[], currentVersion}` |
-/// | `POST /api/version` | `set_running` | `version` | `{version, currentVersion}` |
-/// | `POST /api/version` | `delete` | `version` | `{version, deleted[], currentVersion}` |
-/// | `POST /api/version` | `copy_to_base` | `version?` | `{job}`（202，后台任务） |
+/// | `POST /api/version` | `list` | — | `{versions[], currentVersion, currentVersionName}` |
+/// | `POST /api/version` | `set_running` | `version`（ID） | `{version, currentVersion, currentVersionName}` |
+/// | `POST /api/version` | `delete` | `version`（ID） | `{version, deleted[], currentVersion, currentVersionName}` |
+/// | `POST /api/version` | `rename` | `version`（ID） `name` | `{version, name}` |
+/// | `POST /api/version` | `gc` | `graceHours?` | `{job}`（202，后台任务） |
+/// | `POST /api/version` | `copy_to_base` | `name?` | `{job}`（202，后台任务） |
 /// | `POST /api/version` | `push_to_mc_server` | `version` | `{job}`（202，后台任务） |
 /// | `POST /api/version` | `diff` | `version?` `baseVersion?` | `{version, baseVersion, counts, operations[]}` |
 /// | `POST /api/overview` | `stats` | — | `{startedAt, uptimeSeconds, httpsEnabled, initialized, protocolVersion, currentVersion, versions[], storage, rules, downloads}` |
 /// | `POST /api/downloads` | `active` | — | `{active, items[], totalDownloads, totalDownloadBytes, today…, week…, lastDownloadAt}`（下载活动与汇总） |
 /// | `POST /api/advanced` | `reauth` | `password` | `{elevatedToken, elevationExpiresAt}` |
-/// | `POST /api/advanced` | `info` | `elevatedToken` | `{minecraftDir, coveredDirs[], copyThreadCount, httpsEnabled, currentVersion}` |
+/// | `POST /api/advanced` | `info` | `elevatedToken` | `{minecraftDir, coveredDirs[], copyThreadCount, httpsEnabled, currentVersion, currentVersionName}` |
 /// | `POST /api/advanced` | `add_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[], created}` |
 /// | `POST /api/advanced` | `remove_covered_dir` | `elevatedToken` `coveredDir` | `{coveredDirs[]}` |
 /// | `POST /api/advanced` | `set_minecraft_dir` | `elevatedToken` `minecraftDir` | `{minecraftDir}` |
 /// | `POST /api/advanced` | `scan_covered_dirs` | `elevatedToken` `minecraftDir?` | `{possibleCoveredDirs: {路径: "must"/"optional"}}` |
 /// | `POST /api/advanced` | `set_password` | `elevatedToken` `password` | `{}`（旧 token 作废） |
 /// | `POST /api/advanced` | `complete_setup` | `elevatedToken` | `{}`（之后不再引导首次配置） |
-/// | `POST /api/advanced` | `copy_from` | `elevatedToken` `version?` | `{job}`（202，后台任务） |
+/// | `POST /api/advanced` | `copy_from` | `elevatedToken` `name?` | `{job}`（202，后台任务） |
 /// | `POST /api/advanced` | `lock` | `elevatedToken?` | `{}` |
-/// | `POST /download/version` | `get_current_version` | — | `{currentVersion}` |
+/// | `POST /download/version` | `get_current_version` | — | `{currentVersion, currentVersionName}` |
 /// | `POST /download/compare` | `download_compare` | `version?` `clientHashs` | `{version, counts, operations[]}` |
 /// | `POST /download` | `download` | `version?` `paths[]` | zip 流 |
+///
+/// ## 搜索文件（`/api/finder` 的 `search`）
+///
+/// 请求：`{"command": "search", "version": "v1", "path": "mods",
+/// "query": "jei", "scope": "subtree"}`。`version` 缺省用当前版本；
+/// `path` 是当前目录（`""` / `"/"` 为根）；`query` 必填、不能为空白；
+/// `scope` 可省略，缺省 `current`。取值来自 `FileSearchScope`：
+///
+/// - `global`：当前版本的整个目录树（忽略 `path`）；
+/// - `current`：`path` 这一层的直接文件（不递归）；
+/// - `subtree`：`path` 及其全部子目录。
+///
+/// 响应 data：`{"version": ..., "path": ..., "query": ..., "scope": ...,
+/// "elements": [{"name": ..., "path": ..., "isDirectory": false,
+/// "syncMode": ...}]}`。搜索只返回文件、不返回目录；`name` 是文件名，
+/// `path` 是版本内的完整虚拟路径，按文件名做不区分大小写的包含匹配。
 ///
 /// ## 读取文件内容（`/api/finder` 的 `read`）
 ///
@@ -116,7 +135,11 @@ abstract final class Wire {
   /// v2：大文件改用 `PUT /api/blobs/<sha256>` 原始二进制流上传，任务用
   /// [FileTaskType.addByHash] / [FileTaskType.modifyByHash] 引用哈希；
   /// `copy_from` / `publish` / `push_to_mc_server` 等长操作改为后台任务。
-  static const int protocolVersion = 2;
+  ///
+  /// v3：`version` 字段改为不可变的版本 ID，新增可改名的显示字段 `name`；
+  /// `/download/version` 额外返回 `currentVersionName`。旧客户端把
+  /// `currentVersion` 当不透明字符串存取，因此无需改动即可继续工作。
+  static const int protocolVersion = 3;
 
   /// Dart Frog 后端默认端口（与 pcli 的 `--backend-port`、UI 的 baseUrl 一致）。
   static const int defaultServerPort = 9000;
@@ -183,6 +206,12 @@ abstract final class WireKey {
   static const String paths = 'paths';
   static const String tasks = 'tasks';
 
+  /// `search` 的文件名关键字（不区分大小写、按包含匹配）。
+  static const String query = 'query';
+
+  /// `search` 的搜索范围，取值见 `FileSearchScope`。
+  static const String scope = 'scope';
+
   /// 后台任务相关字段。
   static const String job = 'job';
   static const String jobs = 'jobs';
@@ -241,6 +270,22 @@ abstract final class WireKey {
   static const String timestamp = 'timestamp';
   static const String currentVersion = 'currentVersion';
 
+  /// 当前运行版本的显示名（与 [currentVersion] 的 ID 配对）。
+  static const String currentVersionName = 'currentVersionName';
+
+  /// 版本删除结果里对应的显示名列表。
+  static const String deletedNames = 'deletedNames';
+
+  /// 垃圾回收任务结果。
+  static const String deletedBlobs = 'deletedBlobs';
+  static const String freedBytes = 'freedBytes';
+  static const String keptBlobs = 'keptBlobs';
+  static const String skippedBlobs = 'skippedBlobs';
+  static const String orphanIndexRows = 'orphanIndexRows';
+
+  /// GC 宽限期（小时）：无引用但修改时间在宽限期内的 blob 暂不删除。
+  static const String gcGraceHours = 'graceHours';
+
   /// `/api/overview`：服务启动时间与运行秒数。
   static const String startedAt = 'startedAt';
   static const String uptimeSeconds = 'uptimeSeconds';
@@ -281,7 +326,7 @@ abstract final class WireKey {
   static const String weekDownloadBytes = 'weekDownloadBytes';
   static const String lastDownloadAt = 'lastDownloadAt';
 
-  /// `delete` 实际删掉的版本名（含被删的根版本）。
+  /// `delete` 实际删掉的版本 ID（含被删的根版本）。
   static const String deleted = 'deleted';
   static const String baseVersion = 'baseVersion';
   static const String coveredDirs = 'coveredDirs';
@@ -354,6 +399,7 @@ abstract final class WireCommand {
   /// 是「设置密码」还是「输入当前密码」）。
   static const String bootstrapStatus = 'status';
   static const String fileList = 'list';
+  static const String fileSearch = 'search';
   static const String fileRead = 'read';
   static const String fileUpdate = 'update';
 
@@ -372,6 +418,12 @@ abstract final class WireCommand {
   static const String versionCopyToBase = 'copy_to_base';
   static const String versionPushToMcServer = 'push_to_mc_server';
   static const String versionDiff = 'diff';
+
+  /// 只改显示名，版本 ID 与所有引用保持不变。
+  static const String versionRename = 'rename';
+
+  /// 标记-清除垃圾回收（后台任务）。
+  static const String versionGc = 'gc';
 
   /// `/api/overview` 的统计命令。
   static const String overviewStats = 'stats';
@@ -437,6 +489,7 @@ abstract final class WireJobType {
   static const String copyFrom = 'copy_from';
   static const String bufferPublish = 'publish_buffer';
   static const String pushToMcServer = 'push_to_mc_server';
+  static const String gcBlobs = 'gc_blobs';
 }
 
 /// `/api/jobs` 的 job.status 取值。

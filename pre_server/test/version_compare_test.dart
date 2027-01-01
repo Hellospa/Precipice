@@ -74,7 +74,10 @@ void main() {
         version: 'v2',
       );
 
-      final byPath = {for (final change in report.operations) change.path: change};
+      final byPath = {
+        for (final change in report.operations) 
+          change.path: change
+      };
       expect(byPath['mods/a.jar']!.blobHash, 'new');
       expect(byPath['mods/b.jar']!.blobHash, 'y');
       expect(byPath['mods/gone.jar']!.blobHash, isNull);

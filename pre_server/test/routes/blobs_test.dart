@@ -47,7 +47,7 @@ void main() {
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/blobs/$hash$query'));
     when(
-      () => request.bytes(),
+      request.bytes,
     ).thenAnswer((_) => body?.call() ?? const Stream.empty());
 
     final context = _MockRequestContext();
@@ -72,7 +72,7 @@ void main() {
     when(
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/blobs/$hash'));
-    when(() => request.bytes()).thenAnswer(
+    when(request.bytes).thenAnswer(
       (_) => Stream.fromIterable([
         for (var i = 0; i < bytes.length; i += 32768)
           Uint8List.sublistView(
@@ -96,7 +96,7 @@ void main() {
     expect(data[WireKey.existed], isFalse);
     expect(blob.getFile(hash)!.readAsBytesSync(), bytes);
     // 路由只从 bytes() 流式读，没有把它当 UTF-8 文本 body() 读取。
-    verifyNever(() => request.body());
+    verifyNever(request.body);
   });
 
   test('PUT 哈希与内容不一致返回 400 hash_mismatch，且不留 blob', () async {

@@ -42,6 +42,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get managerHintSearchFile => '在当前目录中搜索文件';
 
   @override
+  String get managerHintSearchGlobal => '在全部目录中搜索文件';
+
+  @override
+  String get managerHintSearchSubtree => '搜索当前层及所有下层目录';
+
+  @override
+  String get managerSearchEmpty => '没有找到匹配的文件';
+
+  @override
+  String get managerSearchScopeGlobal => '全局';
+
+  @override
+  String get managerSearchScopeCurrent => '本层';
+
+  @override
+  String get managerSearchScopeSubtree => '下层';
+
+  @override
+  String get managerSearchScopeGlobalTip => '搜索当前版本的整个目录树';
+
+  @override
+  String get managerSearchScopeCurrentTip => '只搜索当前层的文件，不含子目录';
+
+  @override
+  String get managerSearchScopeSubtreeTip => '搜索当前层及所有下层目录';
+
+  @override
+  String managerFileFromPath(String path) {
+    return '来自 $path';
+  }
+
+  @override
   String get managerToolModeFolder => '目录模式';
 
   @override
@@ -365,6 +397,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get versionMenuDelete => '删除此版本及后续版本';
+
+  @override
+  String get versionMenuRename => '重命名版本';
+
+  @override
+  String get versionRenameTitle => '重命名版本';
+
+  @override
+  String get versionRenameLabel => '显示名称';
+
+  @override
+  String get versionRenameConfirm => '重命名';
+
+  @override
+  String get versionRenameInvalid => '名称不能为空，且不能超过 80 个字符。';
+
+  @override
+  String versionRenameSuccess(String name) {
+    return '已重命名为「$name」。';
+  }
 
   @override
   String get versionDeleteTitle => '删除版本';

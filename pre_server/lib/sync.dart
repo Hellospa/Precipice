@@ -23,7 +23,8 @@ typedef SyncProgressCallback = void Function(String phase, int done, int total);
 Future<bool> copyFrom({
   required BlobStore store,
   required IndexerDatabase indexer,
-  String version = 'default',
+  String? version,
+  String? name,
   Map<String, dynamic>? config,
   int? maxThreads,
   bool skipIfUnchanged = true,
@@ -68,26 +69,45 @@ Future<bool> copyFrom({
     }
   }
 
-  for (final entry in snapshot.entries) {
-    indexer.addFile(version, entry.key, entry.value);
-  }
+  final existing = version == null ? null : indexer.findVersion(version);
+  final targetId = existing?.version ?? version ?? indexer.newVersionId();
+  final targetName = existing != null
+      ? existing.name
+      : (name ??
+            version ??
+            indexer.newVersionName(
+              'copy-${DateTime.now().toIso8601String()}',
+            ));
 
-  // 把快照里已不存在的文件清掉，保证快照与源目录一致。
-  final seenPaths = snapshot.keys.toSet();
-  for (final path
-      in indexer.listFiles(version).keys.toSet().difference(seenPaths)) {
-    indexer.removeFile(version, path);
-  }
+  final state = indexer.snapshotVersionState();
+  try {
+    indexer.transaction(() {
+      for (final entry in snapshot.entries) {
+        indexer.addFile(targetId, entry.key, entry.value);
+      }
 
-  _recordVersion(indexer, version, minecraftDir);
-  return true;
+      // 把快照里已不存在的文件清掉，保证快照与源目录一致。
+      final seenPaths = snapshot.keys.toSet();
+      for (final path
+          in indexer.listFiles(targetId).keys.toSet().difference(seenPaths)) {
+        indexer.removeFile(targetId, path);
+      }
+
+      _recordVersion(indexer, targetId, targetName, minecraftDir);
+      indexer.saveVersionData();
+    });
+    return true;
+  } catch (_) {
+    indexer.restoreVersionState(state);
+    rethrow;
+  }
 }
 
 /// 返回用于判断“内容未变化”的已有版本：
 /// 如果 [version] 已经存在，则和它自身比较（避免重复更新）；
-/// 否则取最近一次版本（优先内存中的 versionData，其次数据库里最后的版本名）。
-String? _comparisonVersion(IndexerDatabase indexer, String version) {
-  if (indexer.listFiles(version).isNotEmpty) {
+/// 否则取最近一次版本（优先内存中的 versionData，其次数据库里最后的版本 ID）。
+String? _comparisonVersion(IndexerDatabase indexer, String? version) {
+  if (version != null && indexer.listFiles(version).isNotEmpty) {
     return version;
   }
   if (indexer.versionData.isNotEmpty) {
@@ -110,14 +130,14 @@ bool _sameFileMap(Map<String, String> a, Map<String, String> b) {
   return true;
 }
 
-/// 追加或更新内存中的版本树记录；同一个 [version] 不重复追加。
+/// 追加或更新内存中的版本树记录；同一个版本 ID 不重复追加。
 void _recordVersion(
   IndexerDatabase indexer,
   String version,
+  String name,
   String minecraftDir, {
   String? description,
   DateTime? timestamp,
-  bool updateVersionFile = true,
 }) {
   final existingIndex = indexer.versionData.indexWhere(
     (v) => v.version == version,
@@ -129,22 +149,15 @@ void _recordVersion(
     return;
   }
 
-  if (indexer.versionData.isNotEmpty) {
-    indexer.versionData.last.childVersions.add(version);
-  }
-  indexer.versionData.add(
-    VersionData(
-      version: version,
-      description: description ?? 'Synced from $minecraftDir',
-      timestamp:  timestamp ?? DateTime.now(),
-      childVersions: [],
-    ),
+  indexer.addVersion(
+    version: version,
+    name: name,
+    description: description ?? 'Synced from $minecraftDir',
+    parentVersion: indexer.versionData.isEmpty
+        ? null
+        : indexer.versionData.last.version,
+    timestamp: timestamp ?? DateTime.now(),
   );
-
-  if (updateVersionFile) {
-    // 路径与形状都由 IndexerDatabase 决定：跟着 folderPath 走，测试不会写到真实数据。
-    indexer.saveVersionData();
-  }
 }
 
 /// 把 [version] 快照中的文件从 blob 存储恢复到 Minecraft 目录。

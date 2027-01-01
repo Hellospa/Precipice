@@ -32,20 +32,25 @@ void main() {
 
   setUp(() {
     tempDir = Directory.systemTemp.createTempSync('buffer_route_test');
-    indexer = IndexerDatabase(tempDir.path)..init()
-    ..currentVersion = 'v1'
-    ..versionData = [
-      VersionData(
-        version: 'v1',
-        description: 'base',
-        timestamp: DateTime(2026),
-        childVersions: [],
-      ),
-    ]
-    
+    indexer = IndexerDatabase(tempDir.path)
+      ..init()
+      ..currentVersion = 'v1'
+      ..versionData = [
+        VersionData(
+          version: 'v1',
+          description: 'base',
+          timestamp: DateTime(2026),
+          childVersions: [],
+        ),
+      ]
       ..addFile('v1', 'mods/a.jar', 'hash-a')
       ..addFile('v1', 'mods/sub/b.jar', 'hash-b');
     blob = BlobStore(tempDir.path);
+    // 基准版本预置行引用的 blob 必须存在（发布会校验完整索引引用）。
+    Directory('${tempDir.path}/blob').createSync(recursive: true);
+    for (final hash in ['hash-a', 'hash-b']) {
+      File('${tempDir.path}/blob/$hash.blob').writeAsBytesSync([1]);
+    }
     buffer = BufferStore(tempDir.path);
     serverContext = ServerContext()
       ..config = {}
@@ -70,7 +75,7 @@ void main() {
   RequestContext context(Map<String, dynamic> body, {String? raw}) {
     final request = _MockRequest();
     when(() => request.method).thenReturn(HttpMethod.post);
-    when(() => request.body()).thenAnswer((_) async => raw ?? jsonEncode(body));
+    when(request.body).thenAnswer((_) async => raw ?? jsonEncode(body));
     when(
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/buffer'));
@@ -209,7 +214,7 @@ void main() {
 
     final data = await publishResult(version: 'v1');
     final version = data[WireKey.version] as String;
-    expect(version, startsWith('update-'));
+    expect(data[WireKey.name], startsWith('update-'));
     expect(data[WireKey.applied], 1);
 
     // 新版本里有改动，原版本没有。

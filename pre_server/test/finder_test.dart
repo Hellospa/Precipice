@@ -42,6 +42,11 @@ void main() {
       ..addFile('v1', 'mods/sub/b.jar', 'hash-b')
       ..addFile('v1', 'config/c.toml', 'hash-c');
     blob = BlobStore(tempDir.path);
+    // 基准版本里预置的行引用的 blob 也要真实存在：发布会校验完整索引引用。
+    Directory('${tempDir.path}/blob').createSync(recursive: true);
+    for (final hash in ['hash-a', 'hash-b', 'hash-c']) {
+      File('${tempDir.path}/blob/$hash.blob').writeAsBytesSync([1]);
+    }
     serverContext = ServerContext()
       ..config = {}
       ..addData('indexer', indexer)
@@ -59,7 +64,7 @@ void main() {
   RequestContext context(Map<String, dynamic> body, {String? raw}) {
     final request = _MockRequest();
     when(() => request.method).thenReturn(HttpMethod.post);
-    when(() => request.body()).thenAnswer((_) async => raw ?? jsonEncode(body));
+    when(request.body).thenAnswer((_) async => raw ?? jsonEncode(body));
     when(
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/finder'));
@@ -103,8 +108,46 @@ void main() {
   Future<String> updateCommand(List<FileTask> tasks) async {
     final data = await dataOf(await updateResponse(tasks));
     final version = data[WireKey.version] as String;
-    expect(version, startsWith('update-'));
+    expect(data[WireKey.name], startsWith('update-'));
     return version;
+  }
+
+  Future<Response> searchResponse(
+    String query, {
+    String path = '',
+    FileSearchScope? scope,
+    String? version,
+  }) => route.onRequest(
+    context({
+      WireKey.command: WireCommand.fileSearch,
+      WireKey.path: path,
+      WireKey.query: query,
+      if (scope != null) WireKey.scope: scope.name,
+      if (version != null && version.isNotEmpty) WireKey.version: version,
+    }),
+  );
+
+  Future<Map<String, dynamic>> searchCommand(
+    String query, {
+    String path = '',
+    FileSearchScope? scope,
+    String? version,
+  }) async {
+    final response = await searchResponse(
+      query,
+      path: path,
+      scope: scope,
+      version: version,
+    );
+    expect(response.statusCode, HttpStatus.ok);
+    return dataOf(response);
+  }
+
+  List<String> elementPaths(Map<String, dynamic> data) {
+    return [
+      for (final element in data[WireKey.elements] as List<dynamic>)
+        (element as Map<String, dynamic>)[WireKey.path] as String,
+    ];
   }
 
   test('list 根目录返回直接子项', () async {
@@ -158,7 +201,7 @@ void main() {
   test('请求体不是 JSON 时返回 400 invalid_argument', () async {
     final request = _MockRequest();
     when(() => request.method).thenReturn(HttpMethod.post);
-    when(() => request.body()).thenAnswer((_) async => 'not json');
+    when(request.body).thenAnswer((_) async => 'not json');
     when(
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/finder'));
@@ -264,7 +307,7 @@ void main() {
       ),
     ]);
 
-    expect(version, startsWith('update-'));
+    expect(indexer.versionNameOf(version), startsWith('update-'));
     expect(indexer.syncRules()['b.jar'], SyncMode.ignore);
     expect(indexer.resolveSyncMode('mods/b.jar'), SyncMode.ignore);
   });
@@ -312,6 +355,7 @@ void main() {
   });
 
   test('update delete 目录不会误删同前缀的兄弟目录', () async {
+    File('${tempDir.path}/blob/hash-d.blob').writeAsBytesSync([1]);
     indexer.addFile('v1', 'modsx/d.jar', 'hash-d');
 
     final version = await updateCommand([
@@ -323,6 +367,8 @@ void main() {
   });
 
   test('update delete 目录时下划线按字面量匹配', () async {
+    File('${tempDir.path}/blob/hash-x.blob').writeAsBytesSync([1]);
+    File('${tempDir.path}/blob/hash-y.blob').writeAsBytesSync([1]);
     indexer
       ..addFile('v1', 'mo_s/x.jar', 'hash-x')
       ..addFile('v1', 'moXs/y.jar', 'hash-y');
@@ -385,6 +431,187 @@ void main() {
     expect(indexer.syncModeOf(version, 'mods/a.jar'), SyncMode.ignore);
     // 命中了行就不该再落规则（规则里只有 setUp 预置的 a.jar）。
     expect(indexer.syncRules().keys, ['a.jar']);
+  });
+
+  test('search 本层只返回当前目录的直接文件，并带完整路径', () async {
+    indexer
+      ..addFile('v1', 'mods/jei-1.21.1.jar', 'hash-j1')
+      ..addFile('v1', 'mods/sub/jei-addon.jar', 'hash-j2')
+      ..addFile('v1', 'config/jei.toml', 'hash-j3')
+      ..addFile('v1', 'modsx/jei-other.jar', 'hash-j4');
+
+    final data = await searchCommand(
+      'jei',
+      path: 'mods',
+      scope: FileSearchScope.current,
+    );
+
+    expect(data[WireKey.version], 'v1');
+    expect(data[WireKey.path], 'mods');
+    expect(data[WireKey.query], 'jei');
+    expect(data[WireKey.scope], 'current');
+    expect(elementPaths(data), ['mods/jei-1.21.1.jar']);
+    final element =
+        (data[WireKey.elements] as List).single as Map<String, dynamic>;
+    expect(element[WireKey.name], 'jei-1.21.1.jar');
+    expect(element[WireKey.path], 'mods/jei-1.21.1.jar');
+    expect(element[WireKey.isDirectory], isFalse);
+    expect(element[WireKey.syncMode], 'must');
+  });
+
+  test('search 省略 scope 时默认按本层搜索', () async {
+    indexer
+      ..addFile('v1', 'mods/jei-1.21.1.jar', 'hash-j1')
+      ..addFile('v1', 'mods/sub/jei-addon.jar', 'hash-j2');
+
+    final data = await searchCommand('jei', path: 'mods');
+
+    expect(data[WireKey.scope], 'current');
+    expect(elementPaths(data), ['mods/jei-1.21.1.jar']);
+  });
+
+  test('search 下层包含当前目录和全部子目录，不越出当前目录', () async {
+    indexer
+      ..addFile('v1', 'mods/jei-1.21.1.jar', 'hash-j1')
+      ..addFile('v1', 'mods/sub/jei-addon.jar', 'hash-j2')
+      ..addFile('v1', 'mods/sub/deep/jei-deep.jar', 'hash-j3')
+      ..addFile('v1', 'config/jei.toml', 'hash-j4')
+      ..addFile('v1', 'modsx/jei-other.jar', 'hash-j5')
+      ..setSyncMode('v1', 'mods/sub/jei-addon.jar', SyncMode.ignore);
+
+    final data = await searchCommand(
+      'jei',
+      path: 'mods',
+      scope: FileSearchScope.subtree,
+    );
+
+    expect(data[WireKey.scope], 'subtree');
+    expect(elementPaths(data), [
+      'mods/jei-1.21.1.jar',
+      'mods/sub/deep/jei-deep.jar',
+      'mods/sub/jei-addon.jar',
+    ]);
+    final elements = (data[WireKey.elements] as List)
+        .cast<Map<String, dynamic>>();
+    expect(elements[2][WireKey.syncMode], 'ignore');
+    // 目录只体现在路径里，不作为 elements 返回。
+    expect(elements.every((e) => e[WireKey.isDirectory] == false), isTrue);
+  });
+
+  test('search 全局搜索整个版本；匹配文件名且不区分大小写', () async {
+    indexer
+      ..addFile('v1', 'mods/jei-1.21.1.jar', 'hash-j1')
+      ..addFile('v1', 'mods/sub/jei-addon.jar', 'hash-j2')
+      ..addFile('v1', 'config/Jei.toml', 'hash-j3')
+      ..addFile('v1', 'modsx/jei-other.jar', 'hash-j4');
+
+    final data = await searchCommand(
+      'JEI',
+      path: 'config',
+      scope: FileSearchScope.global,
+    );
+
+    expect(data[WireKey.scope], 'global');
+    expect(data[WireKey.path], 'config');
+    expect(elementPaths(data), [
+      'config/Jei.toml',
+      'mods/jei-1.21.1.jar',
+      'mods/sub/jei-addon.jar',
+      'modsx/jei-other.jar',
+    ]);
+  });
+
+  test('search 只匹配文件名，不匹配目录名，也不把 % _ 当通配符', () async {
+    indexer
+      ..addFile('v1', 'mods/sub/a.jar', 'hash-a')
+      ..addFile('v1', 'mods/100%_done.jar', 'hash-b')
+      ..addFile('v1', 'mods/100xxdone.jar', 'hash-c');
+
+    final noDirMatch = await searchCommand(
+      'sub',
+      scope: FileSearchScope.subtree,
+    );
+    expect(elementPaths(noDirMatch), isEmpty);
+
+    final literal = await searchCommand(
+      '%_',
+      scope: FileSearchScope.subtree,
+    );
+    expect(elementPaths(literal), ['mods/100%_done.jar']);
+  });
+
+  test('search 指定 version 时只搜该版本；没有结果返回空列表', () async {
+    indexer
+      ..addFile('v1', 'mods/jei-1.21.1.jar', 'hash-j1')
+      ..copyVersion('v1', 'v2')
+      ..addFile('v2', 'mods/jei-v2.jar', 'hash-j2');
+
+    final onlyV2 = await searchCommand(
+      'jei',
+      scope: FileSearchScope.global,
+      version: 'v2',
+    );
+    expect(onlyV2[WireKey.version], 'v2');
+    expect(elementPaths(onlyV2), [
+      'mods/jei-1.21.1.jar',
+      'mods/jei-v2.jar',
+    ]);
+
+    final v1 = await searchCommand('jei', scope: FileSearchScope.global);
+    expect(elementPaths(v1), ['mods/jei-1.21.1.jar']);
+
+    final empty = await searchCommand(
+      'nothing',
+      scope: FileSearchScope.global,
+    );
+    expect(empty[WireKey.elements], isEmpty);
+  });
+
+  test('search 的 query 缺失或为空白返回 400 invalid_argument', () async {
+    for (final query in <String?>[null, '', '   ']) {
+      final response = await route.onRequest(
+        context({
+          WireKey.command: WireCommand.fileSearch,
+          WireKey.path: '',
+          if (query != null) WireKey.query: query,
+        }),
+      );
+      expect(response.statusCode, HttpStatus.badRequest);
+      final body = jsonDecode(await response.body()) as Map<String, dynamic>;
+      final error = body[WireKey.error] as Map<String, dynamic>;
+      expect(error[WireKey.code], WireError.invalidArgument);
+    }
+  });
+
+  test('search 的 scope 非法或路径越界返回 400 invalid_argument', () async {
+    final badScopeResponse = await route.onRequest(
+      context({
+        WireKey.command: WireCommand.fileSearch,
+        WireKey.path: '',
+        WireKey.query: 'a',
+        WireKey.scope: 'everywhere',
+      }),
+    );
+    expect(badScopeResponse.statusCode, HttpStatus.badRequest);
+    final badScopeBody =
+        jsonDecode(await badScopeResponse.body()) as Map<String, dynamic>;
+    expect(
+      (badScopeBody[WireKey.error] as Map<String, dynamic>)[WireKey.code],
+      WireError.invalidArgument,
+    );
+
+    final badPathResponse = await searchResponse(
+      'a',
+      path: '../outside',
+      scope: FileSearchScope.global,
+    );
+    expect(badPathResponse.statusCode, HttpStatus.badRequest);
+    final badPathBody =
+        jsonDecode(await badPathResponse.body()) as Map<String, dynamic>;
+    expect(
+      (badPathBody[WireKey.error] as Map<String, dynamic>)[WireKey.code],
+      WireError.invalidArgument,
+    );
   });
 
   test('read 返回文本内容、字节数与可编辑标志', () async {
@@ -508,5 +735,26 @@ void main() {
     final body = jsonDecode(await response.body()) as Map<String, dynamic>;
     final error = body[WireKey.error] as Map<String, dynamic>;
     expect(error[WireKey.code], WireError.invalidArgument);
+  });
+
+  test('update 基准版本引用的 blob 缺失时拒绝发布且不留半成品', () async {
+    final beforeVersions = indexer.versionData.map((v) => v.version).toList();
+    final beforeCurrent = indexer.currentVersion;
+    // 模拟基准版本索引里有一条引用，但内容文件已经丢了。
+    File('${tempDir.path}/blob/hash-c.blob').deleteSync();
+
+    final response = await updateResponse([
+      FileTask('mods/new.jar', FileTaskType.add, Uint8List.fromList([1])),
+    ]);
+
+    expect(response.statusCode, HttpStatus.internalServerError);
+    final body = jsonDecode(await response.body()) as Map<String, dynamic>;
+    final error = body[WireKey.error] as Map<String, dynamic>;
+    expect(error[WireKey.code], WireError.blobMissing);
+    expect(indexer.versionData.map((v) => v.version), beforeVersions);
+    expect(indexer.currentVersion, beforeCurrent);
+    expect(indexer.listFiles('v1').containsKey('config/c.toml'), isTrue);
+    // 新版本的索引行没有留下。
+    expect(indexer.versions(), ['v1']);
   });
 }

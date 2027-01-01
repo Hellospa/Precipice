@@ -40,14 +40,30 @@ class FileBrowserController extends ChangeNotifier {
   List<ElementData> _uiFiles = [];
   bool _isSearchMode = false;
   String _searchQuery = '';
+  FileSearchScope _searchScope = FileSearchScope.current;
+  List<ElementData> _searchResults = [];
+  bool _isSearching = false;
   bool _isLoading = false;
   bool _disposed = false;
   int _requestSeq = 0;
+
+  /// 搜索请求的序号：只接受最后一次发出的搜索结果。
+  int _searchSeq = 0;
 
   List<ElementData> get files => _files;
   List<ElementData> get uiFiles => _uiFiles;
   bool get isSearchMode => _isSearchMode;
   bool get isLoading => _isLoading;
+
+  /// 当前选中的搜索范围（搜索框左侧的标签）。
+  FileSearchScope get searchScope => _searchScope;
+
+  /// 最近一次提交的搜索关键字（已去掉首尾空白）；空串表示还没搜索。
+  String get searchQuery => _searchQuery;
+
+  /// 搜索请求是否还在路上。
+  bool get isSearching => _isSearching;
+
   String get currentVersion => _currentVersion;
 
   void _notify() {
@@ -79,7 +95,11 @@ class FileBrowserController extends ChangeNotifier {
   }
 
   bool _isDirectChildOfCurrentDirectory(String path) {
-    final directory = currentDirectory;
+    return _isDirectChildOf(path, currentDirectory);
+  }
+
+  /// [path] 是否正好是 [directory] 的直接子项（不递归）。
+  static bool _isDirectChildOf(String path, String directory) {
     if (directory.isEmpty) {
       return !path.contains('/');
     }
@@ -144,6 +164,9 @@ class FileBrowserController extends ChangeNotifier {
   /// 供按钮做 loading 态；调用方不需要时可以忽略返回值。
   Future<void> reload() async {
     final seq = ++_requestSeq;
+    // 目录或版本变了，之前在路上的搜索已经过时，结果回来时会被丢掉。
+    _searchSeq++;
+    _isSearching = false;
     _isLoading = true;
     _notify();
     try {
@@ -161,11 +184,16 @@ class FileBrowserController extends ChangeNotifier {
         return;
       }
       MsgStackData().pushError(error);
+      return;
     } finally {
       if (!_disposed && seq == _requestSeq) {
         _isLoading = false;
         _notify();
       }
+    }
+    // 刷新按钮或切换版本时如果正在搜索，用同一关键字在新目录/版本里重搜。
+    if (_isSearchMode && _searchQuery.isNotEmpty) {
+      await search(_searchQuery);
     }
   }
 
@@ -217,16 +245,68 @@ class FileBrowserController extends ChangeNotifier {
       _isSearchMode = true;
       _notify();
     } else if (page == 0) {
+      // 离开搜索模式后，晚到的搜索结果不应再影响列表。
+      _searchSeq++;
+      _isSearching = false;
       _isSearchMode = false;
       _refreshUiFiles();
       _notify();
     }
   }
 
-  void search(String query) {
-    _searchQuery = query;
+  /// 提交一次搜索（搜索框回车、点「搜索」按钮或切换范围标签时调用）。
+  ///
+  /// [query] 去掉首尾空白后为空时只清空搜索结果、展示当前目录；[scope] 不传
+  /// 则沿用当前选中的标签。搜索是异步的，只接受最后一次请求的结果；旧目录或
+  /// 旧版本的结果会被丢弃。搜索失败通过全局消息提示，列表回到空结果。
+  Future<void> search(String query, {FileSearchScope? scope}) async {
+    final trimmed = query.trim();
+    _searchQuery = trimmed;
+    if (scope != null) {
+      _searchScope = scope;
+    }
+    final seq = ++_searchSeq;
+
+    if (trimmed.isEmpty) {
+      _searchResults = [];
+      _isSearching = false;
+      _refreshUiFiles();
+      _notify();
+      return;
+    }
+
+    _searchResults = [];
+    _isSearching = true;
     _refreshUiFiles();
     _notify();
+
+    final directory = currentDirectory;
+    final version = _currentVersion;
+    final searchScope = _searchScope;
+    try {
+      final results = await _repository.search(
+        path: directory,
+        query: trimmed,
+        scope: searchScope,
+        version: version,
+      );
+      if (_disposed || seq != _searchSeq) {
+        return;
+      }
+      _searchResults = results;
+    } on ApiException catch (error) {
+      if (_disposed || seq != _searchSeq) {
+        return;
+      }
+      _searchResults = [];
+      MsgStackData().pushError(error);
+    } finally {
+      if (!_disposed && seq == _searchSeq) {
+        _isSearching = false;
+        _refreshUiFiles();
+        _notify();
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -234,9 +314,17 @@ class FileBrowserController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   void changeSyncMode(String name, SyncMode syncMode) {
+    changeSyncModeAt(joinPath(currentDirectory, name), syncMode);
+  }
+
+  /// 修改 [path]（完整虚拟路径）的同步模式。
+  ///
+  /// 搜索结果可能来自别的目录，不能再用「当前目录 + name」拼路径，
+  /// 所以单独给一个按完整路径操作的入口。
+  void changeSyncModeAt(String path, SyncMode syncMode) {
     fileTasks.add(
       FileTask(
-        joinPath(currentDirectory, name),
+        path,
         FileTaskType.changeSyncMode,
         Uint8List.fromList(utf8.encode(syncMode.name)),
       ),
@@ -248,13 +336,12 @@ class FileBrowserController extends ChangeNotifier {
   ///
   /// 目录不需要客户端展开成逐文件删除：服务端会按路径前缀连整棵子树一起删。
   void deleteEntry(String name) {
-    fileTasks.add(
-      FileTask(
-        joinPath(currentDirectory, name),
-        FileTaskType.delete,
-        Uint8List(0),
-      ),
-    );
+    deleteEntryAt(joinPath(currentDirectory, name));
+  }
+
+  /// 把 [path]（完整虚拟路径）加入删除队列；目录会连同子树一起删。
+  void deleteEntryAt(String path) {
+    fileTasks.add(FileTask(path, FileTaskType.delete, Uint8List(0)));
     _rebuild();
   }
 
@@ -294,10 +381,7 @@ class FileBrowserController extends ChangeNotifier {
     final String newVersion;
     try {
       final prepared = await _prepareTasksForUpload(tasks);
-      newVersion = await _repository.update(
-        prepared,
-        version: _currentVersion,
-      );
+      newVersion = await _repository.update(prepared, version: _currentVersion);
     } on ApiException catch (error) {
       MsgStackData().pushError(error);
       rethrow;
@@ -376,13 +460,86 @@ class FileBrowserController extends ChangeNotifier {
 
   void _refreshUiFiles() {
     if (_isSearchMode && _searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      _uiFiles = _files
-          .where((file) => file.name.toLowerCase().contains(query))
-          .toList();
+      _uiFiles = _projectSearchResults();
     } else {
       _uiFiles = List.of(_files);
     }
+  }
+
+  /// [path] 是否落在当前搜索范围（全局 / 本层 / 下层）内。
+  bool _isInSearchScope(String path) {
+    switch (_searchScope) {
+      case FileSearchScope.global:
+        return true;
+      case FileSearchScope.current:
+        return _isDirectChildOf(path, currentDirectory);
+      case FileSearchScope.subtree:
+        final directory = currentDirectory;
+        return directory.isEmpty || path.startsWith('$directory/');
+    }
+  }
+
+  /// 把本地待上传任务应用到服务端搜索结果上，得到界面显示的列表。
+  ///
+  /// 和目录列表的 [_project] 一样：改名、删除、改同步模式即时生效，撤销/重做
+  /// 后从原始搜索结果重算即可还原；新拖入且文件名命中关键字的文件也会出现。
+  List<ElementData> _projectSearchResults() {
+    final query = _searchQuery.toLowerCase();
+    final results = List.of(_searchResults);
+    for (final task in fileTasks.getHistory()) {
+      final index = results.indexWhere((entry) => entry.path == task.path);
+      final name = baseName(task.path);
+      switch (task.type) {
+        case FileTaskType.add:
+        case FileTaskType.modify:
+        case FileTaskType.addByHash:
+        case FileTaskType.modifyByHash:
+          if (index >= 0) {
+            continue;
+          }
+          if (_isInSearchScope(task.path) &&
+              name.toLowerCase().contains(query)) {
+            results.add(
+              ElementData(
+                name: name,
+                path: task.path,
+                syncMode: SyncMode.must,
+                isDirectory: false,
+              ),
+            );
+          }
+        case FileTaskType.delete:
+          if (index >= 0) {
+            results.removeAt(index);
+          }
+        case FileTaskType.rename:
+          if (index < 0) {
+            continue;
+          }
+          final newName = utf8.decode(task.appendData);
+          final newPath = joinPath(parentPath(task.path), newName);
+          if (!_isInSearchScope(newPath) ||
+              !newName.toLowerCase().contains(query)) {
+            results.removeAt(index);
+          } else {
+            results[index] = results[index].copyWith(
+              name: newName,
+              path: newPath,
+            );
+          }
+        case FileTaskType.changeSyncMode:
+          if (index < 0) {
+            continue;
+          }
+          final mode = SyncMode.values
+              .asNameMap()[utf8.decode(task.appendData).trim()];
+          if (mode != null) {
+            results[index] = results[index].copyWith(syncMode: mode);
+          }
+      }
+    }
+    results.sort((a, b) => (a.path ?? a.name).compareTo(b.path ?? b.name));
+    return results;
   }
 
   /// 把一批文件（拖拽进来的）加入当前目录的新增队列。

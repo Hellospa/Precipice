@@ -48,6 +48,17 @@ class DashboardController extends ChangeNotifier {
 
   List<VersionData> get versions => _versions;
   String get currentVersion => _currentVersion;
+
+  /// 版本 ID 对应的显示名；找不到时回退为 ID 本身。
+  String versionNameOf(String version) {
+    for (final node in _versions) {
+      if (node.version == version) {
+        return node.name;
+      }
+    }
+    return version;
+  }
+
   List<BufferSummary> get buffers => _buffers;
   OverviewStats? get overview => _overview;
   DiffCounts? get diff => _diff;

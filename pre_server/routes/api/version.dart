@@ -10,34 +10,22 @@ import 'package:pre_server/version_compare.dart';
 import 'package:pre_server/version_indexer.dart';
 import 'package:share/share.dart';
 
-/// `POST /api/version` —— 版本树查询与快照操作。
+/// `POST /api/version` —— 版本树查询、改名与快照操作。
 ///
-/// 请求（参数一律平铺，版本字段四个端都叫 `version`）：
+/// 请求（参数一律平铺，版本字段四个端都叫 `version`；它现在是**版本 ID**，
+/// 不再用作显示名）：
 ///
 /// - `{"command": "list"}`
-/// - `{"command": "set_running", "version": "v1"}`
-/// - `{"command": "delete", "version": "v1"}`
-/// - `{"command": "copy_to_base", "version": "v1"}`（省略 version 时自动命名）
-/// - `{"command": "push_to_mc_server", "version": "v1"}`
-/// - `{"command": "diff", "version": "v2", "baseVersion": "v1"}`
-///   （两个都省略时都取当前版本，等于"自己和自己比"）
+/// - `{"command": "set_running", "version": "<id>"}`
+/// - `{"command": "delete", "version": "<id>"}`
+/// - `{"command": "rename", "version": "<id>", "name": "新名字"}`
+/// - `{"command": "gc", "graceHours": 24}`（省略 graceHours 用 24 小时宽限期）
+/// - `{"command": "copy_to_base", "name": "可选的新版本名"}`（后台任务）
+/// - `{"command": "push_to_mc_server", "version": "<id>"}`
+/// - `{"command": "diff", "version": "<id>", "baseVersion": "<id>"}`
 ///
-/// 响应 `data`：
-///
-/// - `list`：`{"versions": [{"version": ..., "description": ...,
-///   "childVersions": [...], "timestamp": ...}], "currentVersion": "..."}`
-///   （`currentVersion` 与 `/download/version` 的 `get_current_version` 同值：
-///   客户端正在用的版本，面板据此标记“运行中”）
-/// - `set_running`：`{"version": ..., "currentVersion": ...}`
-/// - `delete`：`{"version": ..., "deleted": [...], "currentVersion": ...}`
-///   （删掉的是这个版本和版本树上从它派生出来的所有版本；
-///   运行版本被删时，`currentVersion` 会退回最近的存活版本）
-/// - `copy_to_base`：`{"job": {...}}`（202；任务完成后 result 为
-///   `{"version": ..., "created": true|false}`）
-/// - `push_to_mc_server`：`{"job": {...}}`（202；任务完成后 result 为
-///   `{"version": ...}`）
-/// - `diff`：`{"version": ..., "baseVersion": ..., "counts": {...},
-///   "operations": [...]}`（形状见 `share/lib/wire.dart` 的"对比结果"）
+/// 响应 `data` 里的 `version` / `currentVersion` / `deleted` 都是 ID；显示名
+/// 在 `name` / `currentVersionName` / `deletedNames` 里。
 Future<Response> onRequest(RequestContext context) =>
     handleWire(() => _handle(context));
 
@@ -52,6 +40,10 @@ Future<Response> _handle(RequestContext context) async {
       return _setRunning(request, serverContext);
     case WireCommand.versionDelete:
       return _delete(request, serverContext);
+    case WireCommand.versionRename:
+      return _rename(request, serverContext);
+    case WireCommand.versionGc:
+      return _gc(request, serverContext);
     case WireCommand.versionCopyToBase:
       return _copyToBase(request, serverContext);
     case WireCommand.versionPushToMcServer:
@@ -65,30 +57,35 @@ Future<Response> _handle(RequestContext context) async {
 
 Response _list(ServerContext context) {
   final indexer = context.data['indexer'] as IndexerDatabase;
-  // 当前版本和 /download/version 返回的是同一个值：客户端正在用的版本。
-  // 版本面板拿它给对应节点打“运行中”标记。
   return wireOk({
     WireKey.versions: [
       for (final version in indexer.versionData) version.toJson(),
     ],
     WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
   });
 }
 
 /// 把某个版本设为服务端的当前运行版本。
 ///
-/// 客户端 `get_current_version` 拿到的就是它；版本面板据此打“运行中”标记。
+/// 客户端 `get_current_version` 拿到的就是它（ID）；面板据此打“运行中”标记。
 Response _setRunning(WireRequest request, ServerContext context) {
   ensureNoActiveJob(context);
   final indexer = context.data['indexer'] as IndexerDatabase;
-  final version = request.requiredString(WireKey.version);
-  if (!indexer.versionData.any((node) => node.version == version)) {
+  final version = resolveVersion(
+    indexer,
+    request.requiredString(WireKey.version),
+  );
+  final node = indexer.findVersion(version);
+  if (node == null) {
     throw WireException.notFound('Version not found: $version');
   }
-  indexer.markCurrentVersion(version);
+  indexer.markCurrentVersion(node.version);
   return wireOk({
-    WireKey.version: version,
+    WireKey.version: node.version,
+    WireKey.name: node.name,
     WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
   });
 }
 
@@ -98,7 +95,10 @@ Response _setRunning(WireRequest request, ServerContext context) {
 Future<Response> _delete(WireRequest request, ServerContext context) async {
   ensureNoActiveJob(context);
   final indexer = context.data['indexer'] as IndexerDatabase;
-  final version = request.requiredString(WireKey.version);
+  final version = resolveVersion(
+    indexer,
+    request.requiredString(WireKey.version),
+  );
   final subtree = indexer.versionTreeOf(version);
   if (subtree.isEmpty) {
     throw WireException.notFound('Version not found: $version');
@@ -108,32 +108,99 @@ Future<Response> _delete(WireRequest request, ServerContext context) async {
       'Refusing to delete every version; keep at least one.',
     );
   }
+  final deletedNames = [
+    for (final id in subtree) indexer.versionNameOf(id) ?? id,
+  ];
 
   final deleted = indexer.deleteVersionTree(version);
   // 版本都没了，属于它的未发布缓冲区也没有意义了。
   final buffer = context.data['buffer'] as BufferStore?;
-  for (final name in deleted) {
-    buffer?.clear(name);
+  for (final id in deleted) {
+    buffer?.clear(id);
   }
   return wireOk({
     WireKey.version: version,
     WireKey.deleted: deleted,
+    WireKey.deletedNames: deletedNames,
     WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
   });
 }
 
-Response _copyToBase(
-  WireRequest request,
-  ServerContext context,
-) {
+/// 只改显示名；版本 ID、索引行、缓冲区、父子关系和客户端缓存都不受影响。
+Response _rename(WireRequest request, ServerContext context) {
   ensureNoActiveJob(context);
-  final version =
-      request.optionalString(WireKey.version) ??
-      'copy-${DateTime.now().toIso8601String()}';
+  final indexer = context.data['indexer'] as IndexerDatabase;
+  final version = resolveVersion(
+    indexer,
+    request.requiredString(WireKey.version),
+  );
+  final node = indexer.findVersion(version);
+  if (node == null) {
+    throw WireException.notFound('Version not found: $version');
+  }
+  final newName = request.requiredString(WireKey.name);
+  if (newName.length > 80) {
+    throw WireException.invalidArgument(
+      'Version name must be at most 80 characters.',
+    );
+  }
+  if (RegExp(r'[\x00-\x1f\x7f]').hasMatch(newName)) {
+    throw WireException.invalidArgument(
+      'Version name must not contain control characters.',
+    );
+  }
+  final duplicate = indexer.versionData.any(
+    (other) => other.version != node.version && other.name == newName,
+  );
+  if (duplicate) {
+    throw WireException.invalidArgument(
+      'Another version is already named "$newName".',
+    );
+  }
+  if (node.name != newName) {
+    indexer.renameVersion(node.version, newName);
+  }
+  return wireOk({
+    WireKey.version: node.version,
+    WireKey.name: node.name,
+    WireKey.currentVersion: indexer.currentVersion,
+    WireKey.currentVersionName: indexer.currentVersionName,
+  });
+}
+
+/// 入队一次标记-清除垃圾回收，立即返回 202 + job。
+Response _gc(WireRequest request, ServerContext context) {
+  ensureNoActiveJob(context);
+  final jobs = context.data['jobs'] as JobManager;
+  final payload = <String, dynamic>{};
+  final graceHours = request.body[WireKey.gcGraceHours];
+  if (graceHours != null) {
+    if (graceHours is! num || graceHours < 0) {
+      throw WireException.invalidArgument(
+        '"${WireKey.gcGraceHours}" must be a non-negative number.',
+      );
+    }
+    payload[WireKey.gcGraceHours] = graceHours;
+  }
+  final job = jobs.enqueue(WireJobType.gcBlobs, payload);
+  return wireOk(
+    {WireKey.job: job.toJson()},
+    statusCode: HttpStatus.accepted,
+  );
+}
+
+Response _copyToBase(WireRequest request, ServerContext context) {
+  ensureNoActiveJob(context);
+  final indexer = context.data['indexer'] as IndexerDatabase;
+  final name =
+      request.optionalString(WireKey.name) ??
+      indexer.newVersionName('copy-${DateTime.now().toIso8601String()}');
+  final id = indexer.newVersionId();
   final jobs = context.data['jobs'] as JobManager;
   final job = jobs.enqueue(
     WireJobType.copyFrom,
-    {WireKey.version: version},
+    {WireKey.version: id, WireKey.name: name},
   );
   return wireOk(
     {WireKey.job: job.toJson()},
@@ -146,7 +213,14 @@ Response _pushToMcServer(
   ServerContext context,
 ) {
   ensureNoActiveJob(context);
-  final version = request.requiredString(WireKey.version);
+  final indexer = context.data['indexer'] as IndexerDatabase;
+  final version = resolveVersion(
+    indexer,
+    request.requiredString(WireKey.version),
+  );
+  if (indexer.findVersion(version) == null) {
+    throw WireException.notFound('Version not found: $version');
+  }
   final jobs = context.data['jobs'] as JobManager;
   final job = jobs.enqueue(
     WireJobType.pushToMcServer,
@@ -162,8 +236,6 @@ Response _pushToMcServer(
 ///
 /// 两个版本都必须有索引行 —— 拿"空版本"当基线没有意义（那等于"全都要新增"），
 /// 那种情况用 `/download/compare` 传空 `clientHashs` 表达更直接。
-///
-/// 省略 `baseVersion` 时用当前版本（最常见的用法：新版本 vs 现在这一版）。
 Response _diff(WireRequest request, ServerContext context) {
   final indexer = context.data['indexer'] as IndexerDatabase;
   final version = resolveVersion(indexer, request.requestedVersion);
@@ -171,9 +243,10 @@ Response _diff(WireRequest request, ServerContext context) {
     throw WireException.notFound('Version not found: $version');
   }
 
-  final baseVersion =
-      request.optionalString(WireKey.baseVersion) ??
-      resolveVersion(indexer, null);
+  final baseVersion = resolveVersion(
+    indexer,
+    request.optionalString(WireKey.baseVersion),
+  );
   if (indexer.listFiles(baseVersion).isEmpty) {
     throw WireException.notFound('Base version not found: $baseVersion');
   }

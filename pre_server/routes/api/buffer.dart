@@ -46,7 +46,7 @@ Future<Response> _handle(RequestContext context) async {
     case WireCommand.bufferUpdate:
       return _update(request, indexer, buffer);
     case WireCommand.bufferList:
-      return _list(request, buffer);
+      return _list(request, indexer, buffer);
     case WireCommand.bufferPublish:
       return _publish(request, serverContext, indexer);
     case WireCommand.bufferDiscard:
@@ -66,18 +66,30 @@ Response _update(
   final version = resolveVersion(indexer, request.requestedVersion);
   final tasks = decodeTasks(request.requiredBytes(WireKey.tasks));
   final pending = buffer.addTasks(version, tasks);
-  return wireOk({WireKey.version: version, WireKey.pending: pending});
+  return wireOk({
+    WireKey.version: version,
+    WireKey.name: indexer.versionNameOf(version) ?? version,
+    WireKey.pending: pending,
+  });
 }
 
 /// 查看缓冲区：不给 `version` 时列出所有版本，给了就只看那一个。
-Response _list(WireRequest request, BufferStore buffer) {
-  final version = request.optionalString(WireKey.version);
+Response _list(
+  WireRequest request,
+  IndexerDatabase indexer,
+  BufferStore buffer,
+) {
+  final rawVersion = request.optionalString(WireKey.version);
+  final version = rawVersion == null
+      ? null
+      : resolveVersion(indexer, rawVersion);
   final entries = buffer.entries(version: version);
   return wireOk({
     WireKey.buffers: [
       for (final entry in entries)
         {
           WireKey.version: entry.version,
+          WireKey.name: indexer.versionNameOf(entry.version) ?? entry.version,
           WireKey.pending: entry.tasks.length,
           WireKey.updatedAt: entry.updatedAt.toIso8601String(),
           WireKey.tasks: [for (final task in entry.tasks) _taskJson(task)],

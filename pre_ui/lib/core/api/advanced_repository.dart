@@ -17,7 +17,8 @@ typedef AdvancedInfo = ({
 typedef ElevationSession = ({String token, DateTime expiresAt});
 
 /// 一次 copyFrom 的结果；[created] 为 false 表示内容没变化、没有生成新版本。
-typedef CopyFromResult = ({String version, bool created});
+/// [version] 是版本 ID，[name] 是显示名。
+typedef CopyFromResult = ({String version, String name, bool created});
 
 /// `/api/advanced` 的客户端。
 ///
@@ -144,13 +145,14 @@ class AdvancedRepository {
     var data = response.unwrapEnvelope() as Map<String, dynamic>;
     final job = data[WireKey.job];
     if (job is Map) {
-      data = await waitForJobResult(
-        _client,
-        Map<String, dynamic>.from(job),
-      );
+      data = await waitForJobResult(_client, Map<String, dynamic>.from(job));
     }
     return (
       version: data[WireKey.version] as String? ?? '',
+      name:
+          data[WireKey.name] as String? ??
+          data[WireKey.version] as String? ??
+          '',
       created: data[WireKey.created] as bool? ?? false,
     );
   }

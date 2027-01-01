@@ -107,11 +107,11 @@ class _SidebarItemState extends State<_SidebarItem> {
 
   @override
   Widget build(BuildContext context) {
+    // 未选中项用选中色的同色系，只插值 alpha：白色叠在白色侧栏上看不出 hover，
+    // 而从 Colors.transparent（透明黑）插值又会在进/出时闪一下灰。
     final background = widget.selected
         ? AppSidebar.selectedColor
-        : _hovered
-        ? Colors.white.withValues(alpha: 0.5)
-        : Colors.transparent;
+        : AppSidebar.selectedColor.withValues(alpha: _hovered ? 0.5 : 0);
     return Tooltip(
       message: widget.label,
       waitDuration: const Duration(milliseconds: 400),

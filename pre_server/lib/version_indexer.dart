@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -91,6 +92,8 @@ class BlobStore {
       if (existed && destination.lengthSync() == size) {
         // 内容寻址：同样长度的已有 blob 就是同一份内容。Windows 不允许在目标
         // 存在时直接 rename，直接丢掉已经校验过的临时副本即可。
+        // 刷新修改时间：让 GC 宽限期知道这份内容刚刚被使用过。
+        destination.setLastModifiedSync(DateTime.now());
         await temp.delete();
       } else {
         // 目标不存在，或历史中断留下的大小不符文件：替换它。
@@ -103,8 +106,7 @@ class BlobStore {
           // 相同内容并行入库时，另一个 worker 可能刚刚写完同一个哈希。
           // 目标已经存在且大小一致就视为完成；否则保留原始异常（临时文件在
           // finally 里清掉）。
-          if (destination.existsSync() &&
-              destination.lengthSync() == size) {
+          if (destination.existsSync() && destination.lengthSync() == size) {
             existed = true;
             if (await temp.exists()) {
               await temp.delete();
@@ -172,6 +174,7 @@ class BlobStore {
     )..writeAsBytesSync(source, flush: true);
     try {
       if (file.existsSync() && file.lengthSync() == source.length) {
+        file.setLastModifiedSync(DateTime.now());
         temp.deleteSync();
       } else {
         if (file.existsSync()) {
@@ -222,6 +225,104 @@ class BlobStore {
     }
     return (count: count, bytes: bytes);
   }
+
+  /// 标记-清除垃圾回收：删除不在 [referencedHashes] 里、且修改时间早于
+  /// `now - grace` 的 `.blob` 文件。
+  ///
+  /// 宽限期用来保护"已上传但尚未被任何版本/缓冲区引用"的 blob：上传接口与
+  /// 版本发布不在同一个事务里，刚上传的内容可能还在等待任务提交或发布。
+  /// 只按引用集合立即删除会把这些在途上传误删。
+  GcResult collectGarbage({
+    required Set<String> referencedHashes,
+    Duration grace = const Duration(hours: 24),
+    DateTime? now,
+    bool dryRun = false,
+  }) {
+    final directory = Directory(_blobDir);
+    if (!directory.existsSync()) {
+      return const GcResult(
+        scanned: 0,
+        kept: 0,
+        skippedByGrace: 0,
+        deleted: 0,
+        freedBytes: 0,
+      );
+    }
+    final cutoff = (now ?? DateTime.now()).subtract(grace);
+    var scanned = 0;
+    var kept = 0;
+    var skippedByGrace = 0;
+    var deleted = 0;
+    var freedBytes = 0;
+    for (final entity in directory.listSync()) {
+      if (entity is! File || !entity.path.endsWith('.blob')) {
+        continue;
+      }
+      scanned++;
+      final name = entity.uri.pathSegments.last;
+      final hash = name.substring(0, name.length - '.blob'.length);
+      if (referencedHashes.contains(hash)) {
+        kept++;
+        continue;
+      }
+      final stat = entity.statSync();
+      if (stat.modified.isAfter(cutoff)) {
+        skippedByGrace++;
+        continue;
+      }
+      if (!dryRun) {
+        try {
+          entity.deleteSync();
+        } on FileSystemException {
+          // 文件正被下载/上传占用（Windows 上常见）：本次跳过，下次再回收。
+          continue;
+        }
+      }
+      deleted++;
+      freedBytes += stat.size;
+    }
+    return GcResult(
+      scanned: scanned,
+      kept: kept,
+      skippedByGrace: skippedByGrace,
+      deleted: deleted,
+      freedBytes: freedBytes,
+    );
+  }
+}
+
+/// 一次标记-清除垃圾回收的统计。
+class GcResult {
+  const GcResult({
+    required this.scanned,
+    required this.kept,
+    required this.skippedByGrace,
+    required this.deleted,
+    required this.freedBytes,
+  });
+
+  /// 扫描到的 `.blob` 总数。
+  final int scanned;
+
+  /// 仍被引用的 blob 数。
+  final int kept;
+
+  /// 无引用但还在宽限期内、本次跳过的 blob 数。
+  final int skippedByGrace;
+
+  /// 本次删除的 blob 数。
+  final int deleted;
+
+  /// 本次释放的字节数。
+  final int freedBytes;
+
+  Map<String, dynamic> toJson() => {
+    'scanned': scanned,
+    'kept': kept,
+    'skipped': skippedByGrace,
+    'deleted': deleted,
+    'freedBytes': freedBytes,
+  };
 }
 
 /// 一次流式写入的结果。
@@ -283,11 +384,17 @@ class IndexerDatabase {
   late Database _database;
   bool _opened = false;
 
-  /// 当前版本名，通常是最新的版本。
+  /// 当前运行版本的 **ID**（不是显示名），通常是最新的版本。
   String currentVersion = '';
 
-  /// 当前版本数据 存储着每一个版本的信息
+  /// 版本树的内存缓存，内容与数据库里的 `version_meta` 快照保持一致。
+  ///
+  /// `VersionData.version` 是不可变 ID，`VersionData.name` 是可改的显示名。
   List<VersionData> versionData = [];
+
+  int _transactionDepth = 0;
+  int _savepointSeq = 0;
+  final List<void Function()> _afterCommit = [];
 
   /// `sync_settings` / `sync_rules` 的进程内缓存。
   ///
@@ -313,6 +420,15 @@ class IndexerDatabase {
     _loadVersionData();
   }
 
+  /// 底层 SQLite 连接。供 [BufferStore] 在同一连接/事务里读写缓冲区。
+  Database get database {
+    open();
+    return _database;
+  }
+
+  /// 当前是否处在一个数据库事务里。
+  bool get inTransaction => _transactionDepth > 0;
+
   /// 建表、建索引，补上老库缺的列，并把缺的同步模式物化出来。
   ///
   /// `CREATE TABLE IF NOT EXISTS` 对已存在的表什么都不做，所以
@@ -332,6 +448,12 @@ class IndexerDatabase {
       ..execute(
         'CREATE INDEX IF NOT EXISTS idx_files_blob ON files (blob_hash)',
       )
+      ..execute('''
+        CREATE TABLE IF NOT EXISTS version_meta (
+          id      INTEGER PRIMARY KEY CHECK (id = 1),
+          payload TEXT NOT NULL
+        )
+      ''')
       ..execute('''
         CREATE TABLE IF NOT EXISTS sync_settings (
           id           INTEGER PRIMARY KEY CHECK (id = 1),
@@ -399,32 +521,40 @@ class IndexerDatabase {
     }
   }
 
-  /// 从 `<folderPath>/indexer/versions.json` 加载版本树记录。
+  /// 加载版本树记录。
   ///
-  /// 文件形状是 [saveVersionData] 写出的 `{"versions": [...], "current": "..."}`；
-  /// 也兼容老版本关闭钩子写下的**裸数组**（那种文件没有 current）。
-  /// 无论哪种，current 缺失/为空时都退回“时间最新的版本”，
-  /// 免得客户端拿到一个空版本号。
+  /// 权威来源是 SQLite 的 `version_meta` 单行快照（与 `files` 行、缓冲区清理
+  /// 在同一个事务里提交）。表里还没有记录时，从旧的
+  /// `<folderPath>/indexer/versions.json` 迁移一次并写回数据库。
+  ///
+  /// 兼容两种历史 JSON：`{"versions": [...], "current": "..."}` 和老版本关闭
+  /// 钩子写下的裸数组。current 缺失/为空时退回“时间最新的版本”。
   void _loadVersionData() {
+    final rows = _database.select(
+      'SELECT payload FROM version_meta WHERE id = 1',
+    );
+    if (rows.isNotEmpty) {
+      try {
+        _applyVersionPayload(rows.first['payload'] as String);
+        return;
+      } catch (_) {
+        // 数据库里的元数据损坏时继续尝试 JSON 备份；两者都坏才退回空。
+      }
+    }
     final file = File(_versionDataPath);
     if (!file.existsSync()) {
+      versionData = [];
+      currentVersion = '';
       return;
     }
     try {
-      final decoded = jsonDecode(file.readAsStringSync());
-      if (decoded is List) {
-        versionData = VersionData.fromJson(decoded);
-        currentVersion = _latestVersionName(versionData) ?? '';
-        return;
-      }
-      final json = decoded as Map<String, dynamic>;
-      versionData = VersionData.fromJson(
-        json['versions'] as List<dynamic>? ?? const [],
+      _applyVersionPayload(file.readAsStringSync());
+      // 把旧的 versions.json 迁移进数据库，从此以数据库为准。
+      _database.execute(
+        'INSERT INTO version_meta (id, payload) VALUES (1, ?) '
+        'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
+        [_encodeVersionPayload()],
       );
-      currentVersion = (json['current'] as String?) ?? '';
-      if (currentVersion.isEmpty) {
-        currentVersion = _latestVersionName(versionData) ?? '';
-      }
     } catch (_) {
       // 版本树数据损坏时不阻塞启动，后续 copyFrom 会重建内存记录。
       versionData = [];
@@ -432,19 +562,156 @@ class IndexerDatabase {
     }
   }
 
-  /// 把版本树记录写回 `<folderPath>/indexer/versions.json`。
-  ///
-  /// 写入和读取用同一个形状（见 [_loadVersionData]）。路径跟着 [folderPath] 走，
-  /// 所以测试用的临时索引不会碰到真实数据。
-  void saveVersionData() {
+  /// 解析版本树 JSON（新的对象形状或老的裸数组）到内存。
+  void _applyVersionPayload(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is List) {
+      versionData = VersionData.fromJson(decoded);
+      currentVersion = _latestVersionName(versionData) ?? '';
+      return;
+    }
+    final json = decoded as Map<String, dynamic>;
+    versionData = VersionData.fromJson(
+      json['versions'] as List<dynamic>? ?? const [],
+    );
+    currentVersion = (json['current'] as String?) ?? '';
+    if (currentVersion.isEmpty) {
+      currentVersion = _latestVersionName(versionData) ?? '';
+    }
+  }
+
+  String _encodeVersionPayload() {
+    return jsonEncode({
+      'versions': [for (final version in versionData) version.toJson()],
+      'current': currentVersion,
+    });
+  }
+
+  /// 把内存里的版本树写入 `version_meta`（调用方负责事务）。
+  void _persistVersionMetadataInTransaction() {
+    _database.execute(
+      'INSERT INTO version_meta (id, payload) VALUES (1, ?) '
+      'ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
+      [_encodeVersionPayload()],
+    );
+  }
+
+  /// 原子写 `<folderPath>/indexer/versions.json`（只作为导出/备份）。
+  void _writeVersionFileAtomic() {
     final file = File(_versionDataPath);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(
-      jsonEncode({
-        'versions': [for (final version in versionData) version.toJson()],
-        'current': currentVersion,
-      }),
+    final temp = File('${file.path}.tmp-${pid}-${_savepointSeq++}');
+    try {
+      final handle = temp.openSync(mode: FileMode.write);
+      try {
+        handle.writeStringSync(_encodeVersionPayload());
+        handle.flushSync();
+      } finally {
+        handle.closeSync();
+      }
+      // 同目录 rename：Windows 上覆盖已有文件也是原子替换（MoveFileEx）。
+      temp.renameSync(file.path);
+    } catch (_) {
+      if (temp.existsSync()) {
+        try {
+          temp.deleteSync();
+        } catch (_) {
+          // 清理临时文件失败不影响已提交的数据库状态。
+        }
+      }
+      rethrow;
+    }
+  }
+
+  void _deferAfterCommit(void Function() action) {
+    if (_transactionDepth > 0) {
+      _afterCommit.add(action);
+    } else {
+      action();
+    }
+  }
+
+  /// 在事务里执行 [action]。嵌套调用使用 SAVEPOINT；最外层提交后执行
+  /// 延后的收尾动作（如原子导出 versions.json），失败则整体回滚。
+  T transaction<T>(T Function() action) {
+    open();
+    if (_transactionDepth > 0) {
+      final savepoint = 'sp_${_savepointSeq++}';
+      _database.execute('SAVEPOINT $savepoint');
+      final pendingBefore = _afterCommit.length;
+      _transactionDepth++;
+      try {
+        final result = action();
+        _database.execute('RELEASE $savepoint');
+        _transactionDepth--;
+        return result;
+      } catch (_) {
+        _database.execute('ROLLBACK TO $savepoint');
+        _database.execute('RELEASE $savepoint');
+        _transactionDepth--;
+        if (_afterCommit.length > pendingBefore) {
+          _afterCommit.removeRange(pendingBefore, _afterCommit.length);
+        }
+        rethrow;
+      }
+    }
+    _database.execute('BEGIN IMMEDIATE');
+    _transactionDepth = 1;
+    try {
+      final result = action();
+      _database.execute('COMMIT');
+      _transactionDepth = 0;
+      final callbacks = List<void Function()>.of(_afterCommit);
+      _afterCommit.clear();
+      for (final callback in callbacks) {
+        try {
+          callback();
+        } catch (error) {
+          // 数据库已经提交成功，导出文件失败不能反过来让调用方回滚内存。
+          stderr.writeln('version metadata export after commit failed: $error');
+        }
+      }
+      return result;
+    } catch (_) {
+      _database.execute('ROLLBACK');
+      _transactionDepth = 0;
+      _afterCommit.clear();
+      rethrow;
+    }
+  }
+
+  /// 持久化版本树：写 `version_meta` 并原子导出 versions.json。
+  ///
+  /// 数据库是权威来源；versions.json 只是给人和离线工具看的备份。
+  void saveVersionData() {
+    open();
+    transaction(() {
+      _persistVersionMetadataInTransaction();
+      _deferAfterCommit(_writeVersionFileAtomic);
+    });
+  }
+
+  /// 内存版本树快照（发布/删除/改名失败时回滚内存用）。
+  ({List<VersionData> versions, String current}) snapshotVersionState() {
+    return (
+      versions: [
+        for (final node in versionData)
+          VersionData(
+            version: node.version,
+            name: node.name,
+            description: node.description,
+            childVersions: List<String>.of(node.childVersions),
+            timestamp: node.timestamp,
+          ),
+      ],
+      current: currentVersion,
     );
+  }
+
+  /// 恢复 [snapshotVersionState] 得到的快照。
+  void restoreVersionState(({List<VersionData> versions, String current}) s) {
+    versionData = s.versions;
+    currentVersion = s.current;
   }
 
   /// 追加一个新版本节点，并把它挂到 [parentVersion] 下面。
@@ -454,11 +721,13 @@ class IndexerDatabase {
   VersionData addVersion({
     required String version,
     required String description,
+    String? name,
     String? parentVersion,
     DateTime? timestamp,
   }) {
     final node = VersionData(
       version: version,
+      name: name ?? version,
       description: description,
       timestamp: timestamp ?? DateTime.now(),
       childVersions: [],
@@ -476,6 +745,90 @@ class IndexerDatabase {
     parent?.childVersions.add(version);
     versionData.add(node);
     return node;
+  }
+
+  /// 按 ID 找版本节点。
+  VersionData? findVersion(String id) {
+    for (final node in versionData) {
+      if (node.version == id) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  /// 按显示名找版本节点（兼容老客户端把版本名当标识传进来的情况）。
+  VersionData? findVersionByName(String name) {
+    for (final node in versionData) {
+      if (node.name == name) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  /// 版本 ID 对应的显示名；不存在时返回 null。
+  String? versionNameOf(String id) => findVersion(id)?.name;
+
+  /// 当前运行版本的显示名。
+  String get currentVersionName => versionNameOf(currentVersion) ?? '';
+
+  /// 生成一个尚未使用的版本 ID。
+  ///
+  /// ID 与显示名彻底解耦：时间戳保证大致有序，随机后缀避免同微秒碰撞和
+  /// 时钟回拨时撞到旧版本。老版本迁移时 ID 直接沿用旧版本名。
+  String newVersionId() {
+    open();
+    final random = Random.secure();
+    while (true) {
+      final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+      final suffix = random.nextInt(1 << 20).toRadixString(36).padLeft(4, '0');
+      final id = 'v${stamp}_$suffix';
+      if (findVersion(id) != null) {
+        continue;
+      }
+      final inFiles = _database.select(
+        'SELECT 1 FROM files WHERE version = ? LIMIT 1',
+        [id],
+      );
+      if (inFiles.isEmpty) {
+        return id;
+      }
+    }
+  }
+
+  /// 生成不与现有显示名冲突的新名称；[base] 被占用时追加 `-2`、`-3`…
+  String newVersionName(String base) {
+    var candidate = base;
+    var suffix = 2;
+    while (versionData.any((node) => node.name == candidate)) {
+      candidate = '$base-$suffix';
+      suffix++;
+    }
+    return candidate;
+  }
+
+  /// 只改 [version]（ID）对应的显示名，返回是否找到该版本。
+  ///
+  /// 版本 ID、父子关系、文件索引、缓冲区和任务参数都不变——这正是引入
+  /// 稳定 ID 的意义。改名与元数据持久化在同一个事务里完成。
+  bool renameVersion(String version, String newName) {
+    open();
+    final node = findVersion(version);
+    if (node == null) {
+      return false;
+    }
+    final snapshot = snapshotVersionState();
+    try {
+      transaction(() {
+        node.name = newName;
+        saveVersionData();
+      });
+      return true;
+    } catch (_) {
+      restoreVersionState(snapshot);
+      rethrow;
+    }
   }
 
   /// 把 [version] 记为当前版本并立即写盘。
@@ -514,42 +867,49 @@ class IndexerDatabase {
 
   /// 删除 [version] 以及版本树上从它派生出来的所有版本。
   ///
-  /// - 索引行、版本节点和父节点里的引用一起清掉，并把版本树写回 versions.json；
+  /// - 索引行、版本节点和父节点里的引用在同一个事务里清掉；
   /// - 被删的版本里有当前运行版本时，退回它最近的存活祖先（没有祖先则退回最新版本），
   ///   保证客户端拿到的 `currentVersion` 永远指向一个存在的版本；
   /// - blob 是内容寻址、可能被其他版本共享的，这里不清理。
   ///
-  /// 返回被删掉的版本名；[version] 不存在时返回空列表。
+  /// 返回被删掉的版本 ID；[version] 不存在时返回空列表。
   List<String> deleteVersionTree(String version) {
     final deleted = versionTreeOf(version);
     if (deleted.isEmpty) {
       return const [];
     }
     final deletedSet = deleted.toSet();
+    final snapshot = snapshotVersionState();
+    try {
+      transaction(() {
+        // 离被删子树最近的存活祖先（版本只存父 -> 子，得反着找）。
+        String? parent;
+        for (final node in versionData) {
+          if (node.childVersions.contains(version)) {
+            parent = node.version;
+            break;
+          }
+        }
 
-    // 离被删子树最近的存活祖先（版本只存父 -> 子，得反着找）。
-    String? parent;
-    for (final node in versionData) {
-      if (node.childVersions.contains(version)) {
-        parent = node.version;
-        break;
-      }
-    }
+        for (final node in versionData) {
+          node.childVersions.removeWhere(deletedSet.contains);
+        }
+        for (final id in deleted) {
+          removeVersion(id);
+          dropVersionView(id);
+        }
+        versionData.removeWhere((node) => deletedSet.contains(node.version));
 
-    for (final node in versionData) {
-      node.childVersions.removeWhere(deletedSet.contains);
+        if (deletedSet.contains(currentVersion)) {
+          currentVersion = parent ?? _latestVersionName(versionData) ?? '';
+        }
+        saveVersionData();
+      });
+      return deleted;
+    } catch (_) {
+      restoreVersionState(snapshot);
+      rethrow;
     }
-    for (final name in deleted) {
-      removeVersion(name);
-      dropVersionView(name);
-    }
-    versionData.removeWhere((node) => deletedSet.contains(node.version));
-
-    if (deletedSet.contains(currentVersion)) {
-      currentVersion = parent ?? _latestVersionName(versionData) ?? '';
-    }
-    saveVersionData();
-    return deleted;
   }
 
   /// 版本树里时间最新的那个版本名；没有记录时返回 null。
@@ -711,7 +1071,7 @@ class IndexerDatabase {
       return;
     }
     _database.execute(
-      "DELETE FROM files WHERE version = ? AND path LIKE ? ESCAPE '\\'",
+      r"DELETE FROM files WHERE version = ? AND path LIKE ? ESCAPE '\'",
       [version, '${_escapeLike(dirPath)}/%'],
     );
   }
@@ -807,6 +1167,48 @@ class IndexerDatabase {
     ];
   }
 
+  /// 在 [version] 中按文件名搜索 [query]（不区分大小写的包含匹配）。
+  ///
+  /// [directory] 是当前目录，[scope] 决定搜索范围：
+  ///
+  /// - [FileSearchScope.global]：整个版本（忽略 [directory]）；
+  /// - [FileSearchScope.current]：只搜 [directory] 这一层的直接文件；
+  /// - [FileSearchScope.subtree]：[directory] 及其所有子目录。
+  ///
+  /// 只返回文件（目录不单独入库），结果为完整虚拟路径，按路径排序。
+  /// 空关键字没有意义，直接返回空列表；[query] 首尾空白会被忽略。
+  List<String> searchFiles(
+    String version,
+    String query, {
+    required String directory,
+    required FileSearchScope scope,
+  }) {
+    open();
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) {
+      return const [];
+    }
+    final prefix = directory.isEmpty ? '' : '$directory/';
+    final result = <String>[];
+    for (final path in listFiles(version).keys) {
+      if (scope != FileSearchScope.global) {
+        if (!path.startsWith(prefix)) {
+          continue;
+        }
+        if (scope == FileSearchScope.current &&
+            path.substring(prefix.length).contains('/')) {
+          continue;
+        }
+      }
+      final name = path.substring(path.lastIndexOf('/') + 1);
+      if (name.toLowerCase().contains(needle)) {
+        result.add(path);
+      }
+    }
+    result.sort();
+    return result;
+  }
+
   /// 把 [fromVersion] 的快照复制为 [toVersion]。
   /// 只复制索引行（含同步模式）；blob 因内容寻址天然共享，无需复制文件。
   void copyVersion(String fromVersion, String toVersion) {
@@ -843,6 +1245,42 @@ class IndexerDatabase {
       [path],
     );
     return [for (final row in result) row['version'] as String];
+  }
+
+  /// 版本树里所有保留版本当前引用的 blob 哈希（GC 的 mark 集合）。
+  ///
+  /// 只统计 `files` 里属于 [versionData] 中版本的条目；发布失败/崩溃可能
+  /// 留下不属于任何版本节点的孤儿索引行，它们不应让 blob 永久存活。
+  Set<String> referencedBlobHashes() {
+    open();
+    final ids = {for (final node in versionData) node.version};
+    if (ids.isEmpty) {
+      return const {};
+    }
+    final result = _database.select(
+      'SELECT DISTINCT version, blob_hash FROM files',
+    );
+    return {
+      for (final row in result)
+        if (ids.contains(row['version'])) row['blob_hash'] as String,
+    };
+  }
+
+  /// 删除 `files` 中不属于版本树任何节点的孤儿索引行（GC 前清理）。
+  ///
+  /// 版本树为空时直接返回 0：宁可不清理，也不能在元数据异常时误删全部索引。
+  int removeOrphanVersionRows() {
+    open();
+    final ids = {for (final node in versionData) node.version};
+    if (ids.isEmpty) {
+      return 0;
+    }
+    final placeholders = List.filled(ids.length, '?').join(',');
+    _database.execute(
+      'DELETE FROM files WHERE version NOT IN ($placeholders)',
+      ids.toList(),
+    );
+    return _database.updatedRows;
   }
 
   /// 为 [version] 创建 `version_<name>` 视图，可像表一样查询。

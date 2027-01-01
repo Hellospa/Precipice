@@ -39,7 +39,7 @@ void main() {
   RequestContext contextFor(Map<String, dynamic> body) {
     final request = _MockRequest();
     when(() => request.method).thenReturn(HttpMethod.post);
-    when(() => request.body()).thenAnswer((_) async => jsonEncode(body));
+    when(request.body).thenAnswer((_) async => jsonEncode(body));
     when(
       () => request.uri,
     ).thenReturn(Uri.parse('http://localhost/api/jobs'));

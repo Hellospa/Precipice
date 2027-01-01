@@ -33,6 +33,18 @@ class VersionRepository {
     return data[WireKey.currentVersion] as String? ?? version;
   }
 
+  /// 只改 [version]（ID）的显示名；返回服务端确认后的新名字。
+  Future<String> rename(String version, String name) async {
+    final response = await _client.post(WireEndpoint.version, {
+      WireKey.command: WireCommand.versionRename,
+      WireKey.version: version,
+      WireKey.name: name,
+    }, authorize: true);
+
+    final data = response.unwrapEnvelope() as Map<String, dynamic>;
+    return data[WireKey.name] as String? ?? name;
+  }
+
   /// 把 [version] 恢复到服务器 Minecraft 目录（后台任务，完成后返回版本名）。
   Future<String> pushToMcServer(String version) async {
     final response = await _client.post(WireEndpoint.version, {

@@ -22,6 +22,7 @@ Future<String?> showBufferDialog(
   BuildContext context, {
   required BufferController buffer,
   required String version,
+  String? versionName,
 }) {
   return showGeneralDialog<String>(
     context: context,
@@ -32,7 +33,11 @@ Future<String?> showBufferDialog(
       return FadeTransition(opacity: animation, child: child);
     },
     pageBuilder: (context, animation, secondaryAnimation) {
-      return BufferDialog(buffer: buffer, version: version);
+      return BufferDialog(
+        buffer: buffer,
+        version: version,
+        versionName: versionName,
+      );
     },
   );
 }
@@ -40,13 +45,21 @@ Future<String?> showBufferDialog(
 /// 缓冲区面板：列出当前版本还没发布的改动，可以发布到版本或丢弃。
 class BufferDialog extends StatefulWidget {
   /// 创建一个缓冲区面板。
-  const BufferDialog({super.key, required this.buffer, required this.version});
+  const BufferDialog({
+    super.key,
+    required this.buffer,
+    required this.version,
+    this.versionName,
+  });
 
   /// 缓冲区状态（由 Manager 持有，徽标和面板共用）。
   final BufferController buffer;
 
   /// 当前查看的版本，同时也是发布的目标版本。
   final String version;
+
+  /// 当前版本的显示名；只用于文案，不参与任何请求。
+  final String? versionName;
 
   @override
   State<BufferDialog> createState() => _BufferDialogState();
@@ -69,7 +82,10 @@ class _BufferDialogState extends State<BufferDialog> {
     final buffer = widget.buffer;
     final confirmed = await _confirm(
       title: l10n.bufferPublishTitle,
-      message: l10n.bufferPublishMessage(buffer.pending, widget.version),
+      message: l10n.bufferPublishMessage(
+        buffer.pending,
+        widget.versionName ?? widget.version,
+      ),
       action: l10n.bufferPublish,
       actionColor: _modeColor,
     );
@@ -77,7 +93,7 @@ class _BufferDialogState extends State<BufferDialog> {
       return;
     }
 
-    final ({int applied, String version}) result;
+    final ({int applied, String version, String name}) result;
     try {
       result = await buffer.publish();
     } catch (_) {
@@ -89,7 +105,10 @@ class _BufferDialogState extends State<BufferDialog> {
     }
     MsgStackData().push(
       MessageType.info,
-      l10n.bufferPublishSuccess(result.applied, result.version),
+      l10n.bufferPublishSuccess(
+        result.applied,
+        result.name.isEmpty ? result.version : result.name,
+      ),
     );
     Navigator.of(context).pop(result.version);
   }
@@ -212,7 +231,7 @@ class _BufferDialogState extends State<BufferDialog> {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            l10n.bufferVersion(widget.version),
+            l10n.bufferVersion(widget.versionName ?? widget.version),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: _subtleTextColor),

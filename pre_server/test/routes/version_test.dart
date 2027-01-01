@@ -215,4 +215,87 @@ void main() {
 
     expect(response.statusCode, 404);
   });
+
+  test('rename 只改显示名：ID、索引、当前版本和缓冲区都不受影响', () async {
+    buffer.addTasks('v2', [
+      FileTask('mods/x.jar', FileTaskType.add, Uint8List.fromList([1])),
+    ]);
+    final filesBefore = indexer.listFiles('v2');
+    final pendingBefore = buffer.pendingTasks('v2').length;
+
+    final data = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.versionRename,
+          WireKey.version: 'v2',
+          WireKey.name: 'main-release',
+        }),
+      ),
+    );
+
+    expect(data[WireKey.version], 'v2');
+    expect(data[WireKey.name], 'main-release');
+    expect(indexer.findVersion('v2')!.name, 'main-release');
+    expect(indexer.currentVersion, 'v3');
+    expect(indexer.listFiles('v2'), filesBefore);
+    expect(buffer.pendingTasks('v2').length, pendingBefore);
+
+    // 列表接口同时返回稳定 ID 与新的显示名。
+    final list = await dataOf(
+      await route.onRequest(
+        contextFor({WireKey.command: WireCommand.versionList}),
+      ),
+    );
+    final renamed = (list[WireKey.versions] as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .firstWhere((node) => node[WireKey.version] == 'v2');
+    expect(renamed[WireKey.name], 'main-release');
+  });
+
+  test('rename 当前运行版本不改 currentVersion，只改 currentVersionName', () async {
+    final data = await dataOf(
+      await route.onRequest(
+        contextFor({
+          WireKey.command: WireCommand.versionRename,
+          WireKey.version: 'v3',
+          WireKey.name: 'release',
+        }),
+      ),
+    );
+
+    expect(data[WireKey.currentVersion], 'v3');
+    expect(data[WireKey.currentVersionName], 'release');
+    expect(indexer.currentVersion, 'v3');
+    expect(indexer.findVersion('v3')!.name, 'release');
+  });
+
+  test('rename 重名或名字非法返回 400，不存在的版本返回 404', () async {
+    final duplicate = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.versionRename,
+        WireKey.version: 'v2',
+        WireKey.name: 'v4',
+      }),
+    );
+    expect(duplicate.statusCode, 400);
+    expect(indexer.findVersion('v2')!.name, 'v2');
+
+    final empty = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.versionRename,
+        WireKey.version: 'v2',
+        WireKey.name: '   ',
+      }),
+    );
+    expect(empty.statusCode, 400);
+
+    final missing = await route.onRequest(
+      contextFor({
+        WireKey.command: WireCommand.versionRename,
+        WireKey.version: 'nope',
+        WireKey.name: 'whatever',
+      }),
+    );
+    expect(missing.statusCode, 404);
+  });
 }

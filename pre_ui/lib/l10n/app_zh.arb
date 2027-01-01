@@ -11,6 +11,23 @@
   "managerSearch": "搜索",
   "managerHintDirectoryPath": "输入目录路径",
   "managerHintSearchFile": "在当前目录中搜索文件",
+  "managerHintSearchGlobal": "在全部目录中搜索文件",
+  "managerHintSearchSubtree": "搜索当前层及所有下层目录",
+  "managerSearchEmpty": "没有找到匹配的文件",
+  "managerSearchScopeGlobal": "全局",
+  "managerSearchScopeCurrent": "本层",
+  "managerSearchScopeSubtree": "下层",
+  "managerSearchScopeGlobalTip": "搜索当前版本的整个目录树",
+  "managerSearchScopeCurrentTip": "只搜索当前层的文件，不含子目录",
+  "managerSearchScopeSubtreeTip": "搜索当前层及所有下层目录",
+  "managerFileFromPath": "来自 {path}",
+  "@managerFileFromPath": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "managerToolModeFolder": "目录模式",
   "managerToolModeSearch": "搜索模式",
   "managerToolGo": "跳转到路径",
@@ -137,6 +154,19 @@
   "versionRunning": "运行中",
   "versionMenuSetRunning": "设为运行版本",
   "versionMenuDelete": "删除此版本及后续版本",
+  "versionMenuRename": "重命名版本",
+  "versionRenameTitle": "重命名版本",
+  "versionRenameLabel": "显示名称",
+  "versionRenameConfirm": "重命名",
+  "versionRenameInvalid": "名称不能为空，且不能超过 80 个字符。",
+  "versionRenameSuccess": "已重命名为「{name}」。",
+  "@versionRenameSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "versionDeleteTitle": "删除版本",
   "versionDeleteMessage": "将删除「{version}」以及由它派生出的所有版本，共 {total} 个。删除后无法恢复。",
   "@versionDeleteMessage": {

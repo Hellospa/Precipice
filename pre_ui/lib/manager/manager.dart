@@ -169,6 +169,7 @@ class _ManagerState extends State<Manager> {
               bufferController: _bufferController,
               onVersionCreated: _onVersionCreated,
               onEditFile: _onEditFile,
+              versionLabel: _versionController.nameOf,
             ),
             // 右栏可以是任意视图：默认版本树，打开编辑器时换成文本编辑视图。
             right: editingPath == null

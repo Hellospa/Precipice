@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pre_ui/l10n/app_localizations.dart';
 import 'package:pre_ui/utils/pcolors.dart';
+import 'package:pre_ui/utils/pwidgets.dart';
 import 'package:share/share.dart';
 
 /// 同步模式在 tile 上的圆点颜色。
@@ -69,6 +70,12 @@ class FileTile extends StatelessWidget {
   final String fileName;
   final SyncMode syncMode;
   final String? parentDir;
+
+  /// 搜索结果的完整虚拟路径；普通目录列表里为 null。
+  ///
+  /// 非 null 时在文件名下面多显示一行「来自 <路径>」，tile 高度从 40 变成 48，
+  /// 让跨目录搜索的结果一眼看出文件来自哪里。
+  final String? sourcePath;
   final Function(String, SyncMode)? onSyncModeChanged;
   final void Function(Offset globalPosition)? onSecondaryTap;
 
@@ -77,6 +84,7 @@ class FileTile extends StatelessWidget {
     required this.fileName,
     required this.syncMode,
     this.parentDir,
+    this.sourcePath,
     this.onSyncModeChanged,
     this.onSecondaryTap,
   });
@@ -263,10 +271,12 @@ class FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final originPath = sourcePath;
+    final hasOrigin = originPath != null && originPath.isNotEmpty;
     return SecondaryTapRegion(
       onSecondaryTap: onSecondaryTap,
       child: Container(
-        height: 40,
+        height: hasOrigin ? 48 : 40,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(8),
@@ -280,7 +290,10 @@ class FileTile extends StatelessWidget {
           ],
         ),
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: hasOrigin ? 4 : 8,
+          ),
           child: Row(
             spacing: 10,
             children: [
@@ -291,16 +304,40 @@ class FileTile extends StatelessWidget {
                   children: [
                     getFileTileIcon(),
                     Flexible(
-                      child: Text(
-                        fileName,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'FiraCode-Regular',
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            fileName,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'FiraCode-Regular',
+                            ),
+                          ),
+                          if (hasOrigin)
+                            PrecipiceTooltip(
+                              message: l10n.managerFileFromPath(originPath),
+                              child: Text(
+                                l10n.managerFileFromPath(originPath),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.normal,
+                                  color: Color(0xFF5E737C),
+                                  fontFamily: 'FiraCode-Regular',
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],

@@ -36,10 +36,7 @@ bool _shuttingDown = false;
 Future<void> init(InternetAddress address, int port) async {
   globalContext.startedAt = DateTime.now();
   IndexerDatabase indexer;
-  final blobStore = BlobStore('base');
-  blobStore.cleanupTemporaryFiles();
-  // 上传缓冲区：和版本索引同目录，里面只有“还没发布到版本”的任务。
-  final bufferStore = BufferStore('base')..open();
+  final blobStore = BlobStore('base')..cleanupTemporaryFiles();
   // 下载历史：按天累计次数和流量；进行中的下载只存在内存里。
   final downloadStore = DownloadStore('base')..open();
   final downloadMonitor = DownloadMonitor(store: downloadStore);
@@ -53,12 +50,16 @@ Future<void> init(InternetAddress address, int port) async {
     // minecraftDir 是空的，没有可扫的目录就先不建版本，等配置好再走 copy_from。
     if (_hasMinecraftDir(config)) {
       final date = DateTime.now();
-      final version = 'copy-${date.toIso8601String()}';
+      final version = indexer.newVersionId();
+      final name = indexer.newVersionName(
+        'copy-${date.toIso8601String()}',
+      );
       final created = await copyFrom(
         store: blobStore,
         indexer: indexer,
         config: config,
         version: version,
+        name: name,
       );
       if (created) {
         indexer
@@ -71,6 +72,9 @@ Future<void> init(InternetAddress address, int port) async {
   } else {
     indexer = IndexerDatabase('base')..open();
   }
+  // 上传缓冲区与版本索引共用同一个 SQLite 连接：发布事务可以把
+  // 「写索引 + 写版本树 + 清缓冲区」原子提交。旧 buffer.db 会在打开时迁入。
+  final bufferStore = BufferStore.fromIndexer(indexer)..open();
   globalContext
     ..config = config
     ..addData('blob', blobStore)
@@ -208,8 +212,9 @@ Future<void> onShutdown(ServerContext context) async {
   //    以前这里写裸数组，而加载端要求 {versions, current}，关服一次就把 current 弄丢。
   final indexer = context.data['indexer'] as IndexerDatabase?;
   if (indexer != null) {
-    indexer.saveVersionData();
-    indexer.close();
+    indexer
+      ..saveVersionData()
+      ..close();
   }
 
   // 2. 关闭上传缓冲区（未发布的改动留在 buffer.db 里，下次启动还能继续发布）。

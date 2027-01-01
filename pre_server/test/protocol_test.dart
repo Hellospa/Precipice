@@ -15,7 +15,7 @@ void main() {
   RequestContext context(String body, {HttpMethod method = HttpMethod.post}) {
     final request = _MockRequest();
     when(() => request.method).thenReturn(method);
-    when(() => request.body()).thenAnswer((_) async => body);
+    when(request.body).thenAnswer((_) async => body);
     when(() => request.uri).thenReturn(Uri.parse('http://localhost/'));
 
     final ctx = _MockRequestContext();

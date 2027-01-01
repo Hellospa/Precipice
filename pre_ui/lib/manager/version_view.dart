@@ -254,6 +254,9 @@ class VersionView extends StatefulWidget {
   /// 右键菜单：删除该版本以及从它派生出来的所有版本。
   final ValueChanged<String>? onDeleteVersion;
 
+  /// 右键菜单：只改显示名，版本 ID 不变。
+  final ValueChanged<String>? onRenameVersion;
+
   final double rowHeight;
   final double laneWidth;
 
@@ -265,6 +268,7 @@ class VersionView extends StatefulWidget {
     this.onSelect,
     this.onSetRunning,
     this.onDeleteVersion,
+    this.onRenameVersion,
     this.rowHeight = 48,
     this.laneWidth = 56,
   });
@@ -461,11 +465,14 @@ class _VersionViewState extends State<VersionView> {
     VersionTreeNode node,
     Offset globalPosition,
   ) async {
-    if (widget.onSetRunning == null && widget.onDeleteVersion == null) {
+    if (widget.onSetRunning == null &&
+        widget.onDeleteVersion == null &&
+        widget.onRenameVersion == null) {
       return;
     }
     final l10n = AppLocalizations.of(context);
     final version = node.data.version;
+    final displayName = node.data.name;
     final isRunning = widget.currentVersion == version;
     final subtree = collectVersionSubtree(widget.versions, version);
     final canDelete =
@@ -479,6 +486,12 @@ class _VersionViewState extends State<VersionView> {
           l10n.versionMenuSetRunning,
           leading: _menuIcon(Icons.play_arrow_rounded, color: _runningColor),
           onSelected: () => widget.onSetRunning!(version),
+        ),
+      if (widget.onRenameVersion != null)
+        TileMenuItem.action(
+          l10n.versionMenuRename,
+          leading: _menuIcon(Icons.edit_outlined, color: PColors.darkTextColor),
+          onSelected: () => widget.onRenameVersion!(version),
         ),
       if (canDelete)
         TileMenuItem.action(
@@ -495,7 +508,7 @@ class _VersionViewState extends State<VersionView> {
     }
 
     await showTileContextMenu(context, globalPosition, [
-      TileMenuItem.header(version),
+      TileMenuItem.header(displayName),
       for (var i = 0; i < actions.length; i++) ...[
         // 危险操作和普通操作之间留一条分割线。
         if (i > 0) const TileMenuItem.divider(),
@@ -593,7 +606,7 @@ class _VersionViewState extends State<VersionView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  node.data.version,
+                  node.data.name,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,

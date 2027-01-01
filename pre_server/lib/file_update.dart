@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pre_server/protocol.dart';
@@ -73,28 +74,42 @@ String applyTasksAsNewVersion({
   required String description,
   void Function(int done, int total)? onProgress,
 }) {
-  final version = _nextVersionName(indexer);
-  indexer.copyVersion(baseVersion, version);
+  // ID 与显示名分离：ID 是随机生成、永不复用的稳定键；显示名可以重复
+  // 生成后改名，不影响任何索引/引用。
+  final version = indexer.newVersionId();
+  final name = indexer.newVersionName(
+    'update-${DateTime.now().toIso8601String()}',
+  );
+  final snapshot = indexer.snapshotVersionState();
   try {
-    applyFileTasks(
-      blob: blob,
-      indexer: indexer,
-      version: version,
-      tasks: tasks,
-      onProgress: onProgress,
-    );
+    // 复制快照、应用任务、写版本节点、切换当前版本、持久化版本树全部在
+    // 同一个 SQLite 事务里：任何一步失败（含进程崩溃）都不会留下半个版本，
+    // 基准版本也不会被改动。
+    return indexer.transaction(() {
+      indexer.copyVersion(baseVersion, version);
+      applyFileTasks(
+        blob: blob,
+        indexer: indexer,
+        version: version,
+        tasks: tasks,
+        onProgress: onProgress,
+      );
+      _validateVersionReferences(indexer, blob, version);
+      indexer.addVersion(
+        version: version,
+        name: name,
+        description: description,
+        parentVersion: baseVersion,
+      );
+      indexer.currentVersion = version;
+      indexer.saveVersionData();
+      return version;
+    });
   } catch (_) {
-    indexer.removeVersion(version);
+    // 事务已回滚数据库；把内存缓存也恢复到发布前。
+    indexer.restoreVersionState(snapshot);
     rethrow;
   }
-  indexer
-    ..addVersion(
-      version: version,
-      description: description,
-      parentVersion: baseVersion,
-    )
-    ..markCurrentVersion(version);
-  return version;
 }
 
 final RegExp _sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
@@ -117,16 +132,25 @@ String _hashOf(FileTask task) {
   return hash;
 }
 
-/// 新版本名：`update-<ISO 时间>`；同一微秒撞名时追加 `-2`、`-3`。
-String _nextVersionName(IndexerDatabase indexer) {
-  final base = 'update-${DateTime.now().toIso8601String()}';
-  var name = base;
-  var suffix = 2;
-  while (indexer.versionData.any((entry) => entry.version == name)) {
-    name = '$base-$suffix';
-    suffix++;
+/// 发布前校验新版本完整索引引用的每一个 blob 都存在。
+///
+/// 新建行的哈希在上传时已经校验过内容；这里补的是"完整索引"这一关：
+/// 从基准版本继承来的行也要确认对应内容还在，避免发布出一个下载时才发现
+/// 缺文件的不完整版本。
+void _validateVersionReferences(
+  IndexerDatabase indexer,
+  BlobStore blob,
+  String version,
+) {
+  for (final entry in indexer.listFiles(version).entries) {
+    if (!blob.contains(entry.value)) {
+      throw WireException(
+        HttpStatus.internalServerError,
+        WireError.blobMissing,
+        'Blob ${entry.value} referenced by "${entry.key}" is missing.',
+      );
+    }
   }
-  return name;
 }
 
 /// 把 `WireKey.tasks` 的字节解析成任务列表。

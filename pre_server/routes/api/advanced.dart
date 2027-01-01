@@ -115,6 +115,7 @@ Response _info(ServerContext context) {
     WireKey.httpsEnabled: _httpsEnabled(context.config),
     WireKey.passwordIsDefault: context.passwordIsDefault,
     WireKey.currentVersion: indexer?.currentVersion ?? '',
+    WireKey.currentVersionName: indexer?.currentVersionName ?? '',
   });
 }
 
@@ -307,13 +308,14 @@ Future<Response> _copyFrom(
     );
   }
 
-  final version =
-      request.optionalString(WireKey.version) ??
-      'copy-${DateTime.now().toIso8601String()}';
+  final name =
+      request.optionalString(WireKey.name) ??
+      indexer.newVersionName('copy-${DateTime.now().toIso8601String()}');
+  final version = indexer.newVersionId();
   final jobs = context.data['jobs'] as JobManager;
   final job = jobs.enqueue(
     WireJobType.copyFrom,
-    {WireKey.version: version},
+    {WireKey.version: version, WireKey.name: name},
   );
   return wireOk(
     {WireKey.job: job.toJson()},

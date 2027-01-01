@@ -50,7 +50,7 @@ class DownloadStore {
       'completed = download_days.completed + excluded.completed, '
       'bytes = download_days.bytes + excluded.bytes, '
       'last_at = excluded.last_at',
-      [day, completed ? 1 : 0, bytes, at.toIso8601String()],
+      [day, if (completed) 1 else 0, bytes, at.toIso8601String()],
     );
   }
 

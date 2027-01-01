@@ -379,13 +379,13 @@ void main() {
             version: 'v1',
             description: 'first',
             childVersions: ['v2'],
-            timestamp: DateTime(2026, 1, 1),
+            timestamp: DateTime(2026, 1),
           ),
           VersionData(
             version: 'v2',
             description: 'second',
             childVersions: [],
-            timestamp: DateTime(2026, 2, 1),
+            timestamp: DateTime(2026, 2),
           ),
         ]
         ..currentVersion = 'v2'
@@ -441,6 +441,103 @@ void main() {
       final db = IndexerDatabase(tempDir.path)..open();
       expect(db.versionData, isEmpty);
       expect(db.currentVersion, '');
+      db.close();
+    });
+
+    test('版本元数据以 SQLite 为准，versions.json 只是原子导出', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..versionData = [
+          VersionData(
+            version: 'id-1',
+            name: '发布版',
+            description: 'first',
+            childVersions: ['id-2'],
+            timestamp: DateTime(2026, 1),
+          ),
+          VersionData(
+            version: 'id-2',
+            name: '热修复',
+            description: 'second',
+            childVersions: [],
+            timestamp: DateTime(2026, 2),
+          ),
+        ]
+        ..currentVersion = 'id-2'
+        ..saveVersionData();
+
+      // 数据库里有权威快照。
+      expect(
+        db.query('SELECT COUNT(*) AS n FROM version_meta WHERE id = 1'),
+        [
+          {'n': 1},
+        ],
+      );
+
+      // 即使导出的 JSON 损坏，重新打开仍从数据库恢复完整版本树。
+      versionFile().writeAsStringSync('{broken');
+      db.close();
+
+      final reopened = IndexerDatabase(tempDir.path)..open();
+      expect(reopened.currentVersion, 'id-2');
+      expect(reopened.versionData.map((v) => v.version), ['id-1', 'id-2']);
+      expect(reopened.versionData.map((v) => v.name), ['发布版', '热修复']);
+      expect(reopened.versionData.first.childVersions, ['id-2']);
+      reopened.close();
+    });
+
+    test('改名只改 name：ID 与父子关系不变，重开后仍是新名字', () {
+      final db = IndexerDatabase(tempDir.path)..init();
+      db
+        ..versionData = [
+          VersionData(
+            version: 'v1',
+            name: '旧名字',
+            description: '',
+            childVersions: ['v2'],
+            timestamp: DateTime(2026, 1),
+          ),
+          VersionData(
+            version: 'v2',
+            name: 'v2',
+            description: '',
+            childVersions: [],
+            timestamp: DateTime(2026, 2),
+          ),
+        ]
+        ..currentVersion = 'v2'
+        ..saveVersionData();
+
+      expect(db.renameVersion('v1', '新名字'), isTrue);
+      expect(db.findVersion('v1')!.name, '新名字');
+      expect(db.findVersionByName('新名字')!.version, 'v1');
+      expect(db.findVersionByName('旧名字'), isNull);
+      expect(db.versionData.first.childVersions, ['v2']);
+      expect(db.currentVersion, 'v2');
+      db.close();
+
+      final reopened = IndexerDatabase(tempDir.path)..open();
+      expect(reopened.findVersion('v1')!.name, '新名字');
+      reopened.close();
+    });
+
+    test('旧 versions.json 迁移后写入 version_meta，并给老版本补 name=旧名字', () {
+      versionFile()
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(
+          '{"versions":[{"version":"old","description":"","childVersions":[],'
+          '"timestamp":"2026-01-01T00:00:00.000"}],"current":"old"}',
+        );
+
+      final db = IndexerDatabase(tempDir.path)..open();
+      expect(db.versionData.single.version, 'old');
+      expect(db.versionData.single.name, 'old');
+      expect(
+        db.query('SELECT COUNT(*) AS n FROM version_meta WHERE id = 1'),
+        [
+          {'n': 1},
+        ],
+      );
       db.close();
     });
   });

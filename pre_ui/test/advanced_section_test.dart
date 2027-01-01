@@ -53,7 +53,7 @@ class _FakeAdvancedRepository extends AdvancedRepository {
   @override
   Future<CopyFromResult> copyFrom(String elevatedToken) async {
     copyCalls++;
-    return (version: 'copy-1', created: true);
+    return (version: 'copy-1', name: 'copy-1', created: true);
   }
 
   @override

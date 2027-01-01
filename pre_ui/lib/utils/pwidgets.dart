@@ -355,3 +355,43 @@ class HorizontalSpiltLine extends StatelessWidget {
     );
   }
 }
+
+/// 统一的轻提示样式：与工具栏、侧边栏一致的白底圆角 + 加粗蓝灰小字。
+///
+/// 新加的提示都走这里，避免 `Tooltip` 落回 Material 默认的深色样式。
+class PrecipiceTooltip extends StatelessWidget {
+  const PrecipiceTooltip({
+    super.key,
+    required this.message,
+    required this.child,
+    this.waitDuration = const Duration(milliseconds: 400),
+    this.preferBelow = true,
+    this.verticalOffset = 10,
+  });
+
+  final String message;
+  final Widget child;
+  final Duration waitDuration;
+  final bool preferBelow;
+  final double verticalOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: message,
+      waitDuration: waitDuration,
+      preferBelow: preferBelow,
+      verticalOffset: verticalOffset,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.white70,
+      ),
+      textStyle: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: Color.fromARGB(197, 96, 125, 139),
+      ),
+      child: child,
+    );
+  }
+}

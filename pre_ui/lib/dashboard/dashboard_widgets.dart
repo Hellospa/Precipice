@@ -261,7 +261,7 @@ class _VersionRow extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            formatVersionShort(version),
+                            version.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: _monoStyle,
@@ -617,7 +617,10 @@ class DashboardDownloadsCard extends StatelessWidget {
           if (hasActive) ...[
             for (final item in active.items.take(2)) ...[
               const SizedBox(height: 8),
-              _ActiveDownloadRow(item: item),
+              _ActiveDownloadRow(
+                item: item,
+                versionName: controller.versionNameOf(item.version),
+              ),
             ],
             if (active.items.length > 2) ...[
               const SizedBox(height: 6),
@@ -713,9 +716,10 @@ class _DownloadPeriod extends StatelessWidget {
 }
 
 class _ActiveDownloadRow extends StatelessWidget {
-  const _ActiveDownloadRow({required this.item});
+  const _ActiveDownloadRow({required this.item, required this.versionName});
 
   final ActiveDownloadInfo item;
+  final String versionName;
 
   @override
   Widget build(BuildContext context) {
@@ -734,7 +738,7 @@ class _ActiveDownloadRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  formatVersionNameShort(item.version),
+                  formatVersionNameShort(versionName),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _monoStyle.copyWith(fontSize: 10),
@@ -952,7 +956,7 @@ class DashboardPendingCard extends StatelessWidget {
                 for (var i = 0; i < shown.length; i++) ...[
                   if (i > 0) const SizedBox(height: 8),
                   _PendingRow(
-                    version: formatVersionNameShort(shown[i].version),
+                    version: formatVersionNameShort(shown[i].name),
                     count: shown[i].pending,
                     updatedAt: shown[i].updatedAt,
                   ),

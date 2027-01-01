@@ -28,13 +28,14 @@ class VersionPanel extends StatelessWidget {
     }
     MsgStackData().push(
       MessageType.info,
-      l10n.versionSetRunningSuccess(version),
+      l10n.versionSetRunningSuccess(controller.nameOf(version)),
     );
   }
 
   /// 右键菜单“删除此版本及后续版本”：先确认，再让服务端删整棵子树。
   Future<void> _deleteVersion(BuildContext context, String version) async {
     final l10n = AppLocalizations.of(context);
+    final displayName = controller.nameOf(version);
     final subtree = collectVersionSubtree(controller.versions, version);
     if (subtree.isEmpty) {
       return;
@@ -56,9 +57,9 @@ class VersionPanel extends StatelessWidget {
         content: Text(
           [
             if (subtree.length == 1)
-              l10n.versionDeleteMessageSingle(version)
+              l10n.versionDeleteMessageSingle(displayName)
             else
-              l10n.versionDeleteMessage(version, subtree.length),
+              l10n.versionDeleteMessage(displayName, subtree.length),
             if (runningAffected) l10n.versionDeleteRunningWarning,
           ].join('\n\n'),
           style: const TextStyle(fontSize: 12, color: PColors.darkTextColor),
@@ -92,6 +93,76 @@ class VersionPanel extends StatelessWidget {
     );
   }
 
+  /// 右键菜单“重命名”：只改显示名，版本 ID 与所有引用保持不变。
+  Future<void> _renameVersion(BuildContext context, String version) async {
+    final l10n = AppLocalizations.of(context);
+    final currentName = controller.nameOf(version);
+    final textController = TextEditingController(text: currentName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        String? error;
+        return StatefulBuilder(
+          builder: (context, setState) {
+            void submit() {
+              final value = textController.text.trim();
+              if (value.isEmpty || value.length > 80) {
+                setState(() => error = l10n.versionRenameInvalid);
+                return;
+              }
+              Navigator.of(dialogContext).pop(value);
+            }
+
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              title: Text(
+                l10n.versionRenameTitle,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: PColors.darkTextColor,
+                ),
+              ),
+              content: TextField(
+                controller: textController,
+                autofocus: true,
+                maxLength: 80,
+                onSubmitted: (_) => submit(),
+                decoration: InputDecoration(
+                  labelText: l10n.versionRenameLabel,
+                  errorText: error,
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    MaterialLocalizations.of(context).cancelButtonLabel,
+                  ),
+                ),
+                TextButton(
+                  onPressed: submit,
+                  child: Text(l10n.versionRenameConfirm),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    textController.dispose();
+    if (newName == null || !context.mounted) {
+      return;
+    }
+    final ok = await controller.renameVersion(version, newName);
+    if (ok && context.mounted) {
+      MsgStackData().push(MessageType.info, l10n.versionRenameSuccess(newName));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ManagerSidePanel(
@@ -120,6 +191,7 @@ class VersionPanel extends StatelessWidget {
             onSelect: onVersionSelected,
             onSetRunning: (version) => _setRunning(context, version),
             onDeleteVersion: (version) => _deleteVersion(context, version),
+            onRenameVersion: (version) => _renameVersion(context, version),
           );
         },
       ),

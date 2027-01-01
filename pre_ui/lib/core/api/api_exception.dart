@@ -50,7 +50,7 @@ class ApiException implements Exception {
     return ApiException(
       code: _codeForWire(code) ?? _codeForStatus(statusCode),
       statusCode: statusCode,
-      params: {if (message != null) 'message': message},
+      params: {'message': ?message},
       wireCode: code,
     );
   }
